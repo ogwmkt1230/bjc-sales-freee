@@ -14,6 +14,7 @@ function freeeMenu() {
     .addSeparator()
     .addItem('対象月を確定する', 'confirmMonth')
     .addItem('初回セットアップ', 'setupSheets')
+    .addItem('権限を許可・確認する', 'authorizeApp')
     .addToUi();
 }
 
