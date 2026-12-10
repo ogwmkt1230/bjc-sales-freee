@@ -16,7 +16,7 @@ const EDITABLE_TABLES = {
   ec: { sheet: '設定_EC取引先', label: 'EC取引先' },
   item: { sheet: '設定_振替品目', label: '振替品目' },
   cp: { sheet: 'CP補填', label: 'CP補填' },
-  channel: { sheet: 'シート5', label: '販路マスタ', header: ['顧客ID', '顧客名', '販路'] },
+  channel: { sheet: '販路マスタ', label: '販路マスタ', header: ['顧客ID', '顧客名', '販路'] },
 };
 
 function doGet() {
@@ -191,7 +191,7 @@ function getSales() {
   const chMap = {};
   const chSheet = ss.getSheetByName(EDITABLE_TABLES.channel.sheet);
   if (chSheet && chSheet.getLastRow() > 0) {
-    chSheet.getDataRange().getDisplayValues().forEach(r => { if (r[0] && r[2]) chMap[String(r[0]).trim()] = r[2]; });
+    chSheet.getDataRange().getDisplayValues().slice(1).forEach(r => { if (r[0] && r[2]) chMap[String(r[0]).trim()] = r[2]; });
   }
   const v = det.getRange(2, 1, det.getLastRow() - 1, DETAIL_HEADER.length).getValues();
   const disp = det.getRange(2, 1, det.getLastRow() - 1, 1).getDisplayValues();

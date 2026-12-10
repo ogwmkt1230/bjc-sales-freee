@@ -160,7 +160,7 @@ assert.throws(() => saveFreeeRow('income', 0, ['x']), /列の数/);
 buildFreeeData();
 assert.strictEqual(getHome().freee.edited, 0, '作り直すと手修正の印は消える');
 
-sheets['シート5'] = mkSheet([['顧客ID', '顧客名', '販路'], ['1774393', 'Amazon', 'EC']]);
+sheets['販路マスタ'] = mkSheet([['顧客ID', '顧客名', '販路'], ['1774393', 'Amazon', 'EC']]);
 const sales = getSales();
 assert.ok(sales.months.includes('2026-08') && sales.months.includes('2026-09'));
 assert.strictEqual(sales.byChannel['EC']['2026-09'], 250, 'Amazonの売上高は販路EC');
