@@ -1,0 +1,6 @@
+.clasp.json
+.clasprc.json
+node_modules/
+*.csv
+*.xlsx
+tests/fixtures/private/

@@ -1,0 +1,104 @@
+/**
+ * GASのロジックをNodeで確かめるテスト（実データは使わない）
+ *   npm test
+ * SpreadsheetApp などをメモリ上のダミーに差し替えて buildFreeeData() を動かす。
+ */
+const fs = require('fs');
+const path = require('path');
+const assert = require('assert');
+
+const load = f => fs.readFileSync(path.join(__dirname, '..', 'src', f), 'utf8').replace(/^const /gm, 'var ');
+eval(load('00_設定.gs'));
+eval(load('01_取込.gs'));
+eval(load('02_freee.gs'));
+
+// ---- ダミーのシート ----
+const sheets = {};
+function mkSheet(data) {
+  return {
+    data,
+    getDataRange() { return { getDisplayValues: () => this.data.map(r => r.map(x => String(x))), getValues: () => this.data }; },
+    clear() { this.data = []; },
+    getRange(r, c) {
+      const s = this;
+      return {
+        setValues(v) { v.forEach((row, i) => { s.data[r - 1 + i] = s.data[r - 1 + i] || []; row.forEach((x, j) => { s.data[r - 1 + i][c - 1 + j] = x; }); }); return this; },
+        setFontWeight() { return this; }, setNumberFormat() { return this; },
+      };
+    },
+    setFrozenRows() {}, setColumnWidth() {}, activate() {}, getLastRow() { return this.data.length; },
+  };
+}
+global.SpreadsheetApp = {
+  getActive: () => ({ getSheetByName: n => sheets[n], insertSheet: n => (sheets[n] = mkSheet([])), toast() {} }),
+};
+global.PropertiesService = { getDocumentProperties: () => ({ getProperties: () => ({ rawMonth: '2026-09', rawFile: 'test.csv' }) }) };
+global.Utilities = { formatDate: () => 'now' };
+
+sheets['設定'] = mkSheet([['項目', '値', '説明']].concat(DEFAULT_SETTINGS));
+sheets['設定_EC取引先'] = mkSheet(DEFAULT_EC);
+sheets['設定_振替品目'] = mkSheet(DEFAULT_ITEM);
+sheets['CP補填'] = mkSheet([DEFAULT_CP[0], ['900', '売上値引高']]);
+loadMasterCost_ = () => ({ P1: 100, P2: 50 });
+
+// 伝票, 顧客ID, 氏名, 決済種別, 商品ID, 税率, 数量, 税抜, 税込
+const rows = [
+  ['1', '3', 'A社', '売掛', 'P1', 8, 1, 3600, 3888],
+  ['1', '3', 'A社', '売掛', 'P1', 10, 1, 63660, 70026],
+  ['2', '8', 'B社', '売掛', 'P1', 10, -1, -5000, -5499],
+  ['3', '8', 'B社', '売掛', 'tyousei2', 0, 1, 99999, 99999],        // 支払分割調整：除外
+  ['4', '9', 'C社', '都度請求', 'P1', 10, 1, 0, 0],                 // 金額0：出さない
+  ['900', '3', 'A社', '売掛', 'O02LR02006', 10, 1, -10000, -11000], // CP（CP補填あり）
+  ['901', '3', 'A社', '売掛', 'O02LR02006', 10, 1, -1000, -1100],   // CP（CP補填なし→既定科目）
+  ['5', '50', 'D', '代引', 'P1', 10, 1, 2382925, 2621217],
+  ['6', '1774393', 'Amazon', '売掛', 'P1', 10, 3, 300, 330],        // EC原価 3×100
+  ['7', '1774393', 'Amazon', '売掛', 'P2', 10, 1, -50, -55],        // 返品 −1×50
+  ['8', '12033', 'RiLiSh', '売掛', 'P2', 10, 2, -100, -110],        // マイナスのまま
+];
+const H = RAW_HEADER;
+sheets['受注データ'] = mkSheet([H].concat(rows.map(r => {
+  const o = new Array(H.length).fill('');
+  o[H.indexOf('伝票番号')] = r[0]; o[H.indexOf('顧客ＩＤ')] = r[1]; o[H.indexOf('氏名')] = r[2];
+  o[H.indexOf('決済種別略名称')] = r[3]; o[H.indexOf('商品ＩＤ')] = r[4]; o[H.indexOf('税率')] = r[5];
+  o[H.indexOf('数量')] = r[6]; o[H.indexOf('税抜き金額(返品ﾏｲﾅｽ)')] = r[7]; o[H.indexOf('税込み金額(返品ﾏｲﾅｽ)')] = r[8];
+  return o;
+})));
+
+// ---- 単体 ----
+assert.strictEqual(freeeTax_(3888, 8), 288);
+assert.strictEqual(freeeTax_(70026, 10), 6366);
+assert.strictEqual(freeeTax_(-5499, 10), -499);
+assert.strictEqual(roundUpDiv_(7, 2), 4);
+assert.strictEqual(roundUpDiv_(-7, 2), -4);
+
+// ---- 全体 ----
+buildFreeeData();
+const inc = sheets['freee_収入取引'].data.slice(1);
+const tr = sheets['freee_振替伝票'].data.slice(1);
+const ec = sheets['freee_EC原価振替'].data.slice(1);
+const ch = Object.fromEntries(sheets['チェック'].data.slice(1).map(r => [r[0], r]));
+
+const key = r => [r[5], r[6], r[7]].join('|');
+const byKey = Object.fromEntries(inc.map(r => [key(r), r]));
+assert.ok(!inc.some(r => r[5] === '9'), '金額0の行は出さない');
+assert.strictEqual(byKey['3|売上高|課税売上8%（軽）'][0], '収入', '取引先の先頭行に収入');
+assert.strictEqual(byKey['3|売上高|課税売上10%'][0], '', '2行目以降は空');
+assert.strictEqual(byKey['3|売上値引高|課対仕入10%'][8], -11000, 'CP補填の科目を使う');
+assert.strictEqual(byKey['3|販売促進費_CP値引|課対仕入10%'][8], -1100, 'CP補填に無い伝票は既定科目');
+assert.strictEqual(byKey['8|売上高|課税売上10%'][10], -499);
+assert.ok(!inc.some(r => r[8] === 99999), '税率0%は除外');
+assert.strictEqual(inc[0][2], '2026/9/30'); assert.strictEqual(inc[0][3], '2026/10/31');
+
+assert.strictEqual(tr.length, 1);
+assert.strictEqual(tr[0][3], '売掛金'); assert.strictEqual(tr[0][14], 2621217); assert.strictEqual(tr[0][30], 238292);
+assert.strictEqual(tr[0][31], '2026年9月売上_代引10%');
+
+const ecBy = Object.fromEntries(ec.map(r => [r[7], r[14]]));
+assert.strictEqual(ecBy['1774393'], 250, 'EC原価 3×100 − 1×50');
+assert.strictEqual(ecBy['12033'], -100, 'RiLiShはマイナスのまま');
+
+assert.strictEqual(ch['CP補填に無いCP伝票'][2], '要確認');
+assert.strictEqual(ch['振替伝票 貸借一致'][2], 'OK');
+assert.strictEqual(ch['税込合計の一致（収入＋振替＝受注データ 税率0%除く）'][2], 'OK');
+
+console.log('OK: すべてのテストに通りました');

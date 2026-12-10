@@ -1,0 +1,12 @@
+{
+  "name": "bjc-sales-freee",
+  "private": true,
+  "scripts": {
+    "test": "node tests/run.js",
+    "push": "clasp push",
+    "pull": "clasp pull"
+  },
+  "devDependencies": {
+    "@google/clasp": "^2.4.2"
+  }
+}
