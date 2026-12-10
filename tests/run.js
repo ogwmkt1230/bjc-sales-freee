@@ -11,6 +11,7 @@ const load = f => fs.readFileSync(path.join(__dirname, '..', 'src', f), 'utf8').
 eval(load('00_設定.gs'));
 eval(load('01_取込.gs'));
 eval(load('02_freee.gs'));
+eval(load('04_明細.gs'));
 
 // ---- ダミーのシート ----
 const sheets = {};
@@ -19,10 +20,13 @@ function mkSheet(data) {
     data,
     getDataRange() { return { getDisplayValues: () => this.data.map(r => r.map(x => String(x))), getValues: () => this.data }; },
     clear() { this.data = []; },
-    getRange(r, c) {
+    getRange(r, c, nr, nc) {
       const s = this;
+      const block = () => Array.from({ length: nr || 1 }, (_, i) => Array.from({ length: nc || 1 }, (_, j) => ((s.data[r - 1 + i] || [])[c - 1 + j] ?? '')));
       return {
         setValues(v) { v.forEach((row, i) => { s.data[r - 1 + i] = s.data[r - 1 + i] || []; row.forEach((x, j) => { s.data[r - 1 + i][c - 1 + j] = x; }); }); return this; },
+        getValues: block, getDisplayValues: () => block().map(x => x.map(String)),
+        clearContent() { for (let i = 0; i < nr; i++) if (s.data[r - 1 + i]) for (let j = 0; j < nc; j++) s.data[r - 1 + i][c - 1 + j] = ''; s.data = s.data.filter((row, k) => k < r - 1 || row.some(x => x !== '')); return this; },
         setFontWeight() { return this; }, setNumberFormat() { return this; },
       };
     },
@@ -31,6 +35,7 @@ function mkSheet(data) {
 }
 global.SpreadsheetApp = {
   getActive: () => ({ getSheetByName: n => sheets[n], insertSheet: n => (sheets[n] = mkSheet([])), toast() {} }),
+  flush() {},
 };
 global.PropertiesService = { getDocumentProperties: () => ({ getProperties: () => ({ rawMonth: '2026-09', rawFile: 'test.csv' }) }) };
 global.Utilities = { formatDate: () => 'now' };
@@ -100,5 +105,30 @@ assert.strictEqual(ecBy['12033'], -100, 'RiLiShはマイナスのまま');
 assert.strictEqual(ch['CP補填に無いCP伝票'][2], '要確認');
 assert.strictEqual(ch['振替伝票 貸借一致'][2], 'OK');
 assert.strictEqual(ch['税込合計の一致（収入＋振替＝受注データ 税率0%除く）'][2], 'OK');
+
+// ---- 貼付用（分析明細） ----
+const DH = DETAIL_HEADER;
+sheets['貼付用'] = mkSheet([DH,
+  ['2026-08', '確定', '実績', '3', 'A社', '売掛', 'A:収入データ', '売上高', 'P1', '商品1', 10, 1, 111, 122, 11],
+  ['2026-09', '進行', '実績', '3', 'A社', '売掛', 'A:収入データ', '売上高', 'OLD', '古い行', 10, 1, 999, 999, 0],
+  ['2026-09', '進行', '会計調整', '', '(突合残差)', '売掛', 'A:収入データ', '売上高', 'ZZ-ADJ-DF', '【会計調整】', 10, 1, -3, -3, 0],
+]);
+const res = updateDetail();
+const det = sheets['貼付用'].data.slice(1).filter(r => r.some(x => x !== ''));
+assert.ok(det.some(r => r[0] === '2026-08' && r[12] === 111), '確定済みの別月は残る');
+assert.ok(!det.some(r => r[8] === 'OLD'), '対象月の古い実績は入れ替わる');
+assert.ok(det.some(r => r[2] === '会計調整'), '会計調整は残る');
+const sep = det.filter(r => r[0] === '2026-09' && r[2] === '実績');
+assert.strictEqual(sep.reduce((a, r) => a + r[12], 0), rows.reduce((a, r) => a + r[7], 0), '税抜合計が受注データと一致');
+const p1a = sep.find(r => r[3] === '3' && r[8] === 'P1' && r[10] === 10);
+assert.strictEqual(p1a[6], 'A:収入データ'); assert.strictEqual(p1a[7], '売上高');
+assert.strictEqual(sep.find(r => r[8] === 'tyousei2')[7], '支払分割調整');
+assert.strictEqual(sep.find(r => r[8] === 'O02LR02006')[7], 'CP値引');
+assert.strictEqual(sep.find(r => r[5] === '代引')[6], 'B:振替伝票');
+assert.strictEqual(res.rows, sep.length);
+
+// 確定済みの月は更新しない
+sheets['貼付用'].data.forEach((r, i) => { if (i > 0 && r[0] === '2026-09') r[1] = '確定'; });
+assert.throws(() => updateDetail(), /確定済み/);
 
 console.log('OK: すべてのテストに通りました');

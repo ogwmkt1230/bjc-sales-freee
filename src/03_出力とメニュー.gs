@@ -4,17 +4,21 @@
 
 function freeeMenu() {
   SpreadsheetApp.getUi().createMenu('freee取込')
-    .addItem('1. ACEの受注CSVを取り込む', 'importAceCsv')
-    .addItem('2. freee取込データを作る', 'buildFreeeData')
-    .addItem('3. 取込用CSVをDriveに書き出す', 'exportFreeeCsv')
+    .addItem('一括実行（取込→明細→freee）', 'runAll')
     .addSeparator()
-    .addItem('一括実行（1→2）', 'runAll')
+    .addItem('1. ACEの受注CSVを取り込む', 'importAceCsv')
+    .addItem('2. 貼付用（分析明細）を更新する', 'updateDetail')
+    .addItem('3. freee取込データを作る', 'buildFreeeData')
+    .addItem('4. 取込用CSVをDriveに書き出す', 'exportFreeeCsv')
+    .addSeparator()
+    .addItem('対象月を確定する', 'confirmMonth')
     .addItem('初回セットアップ', 'setupSheets')
     .addToUi();
 }
 
 function runAll() {
   importAceCsv();
+  updateDetail();
   buildFreeeData();
 }
 

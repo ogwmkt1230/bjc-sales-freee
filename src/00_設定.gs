@@ -3,7 +3,7 @@
  * 00_設定：シート名・既定値・設定シートの読み書き
  *
  * 置き場所：スプレッドシート「BJC売上分析データ」の Apps Script
- * 既存の分析シート（集計明細・販路別売上など）には触れない。
+ * 分析シート（販路別売上など）は「貼付用」を参照する。このスクリプトは「貼付用」の対象月の行だけを入れ替える。
  */
 
 const SHEET = {
@@ -12,6 +12,7 @@ const SHEET = {
   ITEM: '設定_振替品目',
   CP: 'CP補填',
   RAW: '受注データ',
+  DETAIL: '貼付用',      // 分析シートが参照する明細（月度×顧客×商品×税率×決済種別）
   INCOME: 'freee_収入取引',
   TRANSFER: 'freee_振替伝票',
   ECCOST: 'freee_EC原価振替',
@@ -118,4 +119,13 @@ function monthInfo_(month) {
     nextMonthEnd: nextEnd.getFullYear() + '/' + (nextEnd.getMonth() + 1) + '/' + nextEnd.getDate(),
     label: y + '年' + m + '月',
   };
+}
+
+/** 受注データが対象月のものか確かめる */
+function requireRawMonth_(month) {
+  const props = PropertiesService.getDocumentProperties().getProperties();
+  if (props.rawMonth !== month) {
+    throw new Error('受注データは ' + (props.rawMonth || '未取込') + ' 分です。対象月 ' + month + ' のCSVを先に取り込んでください。');
+  }
+  return props;
 }

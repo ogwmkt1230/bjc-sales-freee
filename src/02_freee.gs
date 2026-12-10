@@ -20,10 +20,7 @@ function buildFreeeData() {
   const ss = SpreadsheetApp.getActive();
   const cfg = readSettings_();
   const mi = monthInfo_(cfg.month);
-  const props = PropertiesService.getDocumentProperties().getProperties();
-  if (props.rawMonth !== cfg.month) {
-    throw new Error('受注データは ' + (props.rawMonth || '未取込') + ' 分です。対象月 ' + cfg.month + ' のCSVを先に取り込んでください。');
-  }
+  const props = requireRawMonth_(cfg.month);
 
   const raw = ss.getSheetByName(SHEET.RAW).getDataRange().getDisplayValues();
   const H = raw.shift();
