@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html>
+<head>
+<base target="_top">
+<style>
+  body { font-family: 'Google Sans', 'Hiragino Sans', sans-serif; font-size: 13px; color: #202124; margin: 0; padding: 12px; }
+  h2 { font-size: 15px; margin: 0 0 4px; }
+  .muted { color: #5f6368; font-size: 12px; }
+  .card { border: 1px solid #dadce0; border-radius: 8px; padding: 10px 12px; margin: 10px 0; }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .step { font-weight: 600; }
+  .badge { font-size: 11px; padding: 2px 8px; border-radius: 10px; background: #f1f3f4; color: #5f6368; white-space: nowrap; }
+  .badge.done { background: #e6f4ea; color: #137333; }
+  .badge.lock { background: #e8f0fe; color: #1967d2; }
+  .badge.warn { background: #fce8e6; color: #c5221f; }
+  button { font: inherit; border: 1px solid #dadce0; background: #fff; border-radius: 6px; padding: 6px 10px; cursor: pointer; }
+  button.primary { background: #1a73e8; border-color: #1a73e8; color: #fff; }
+  button:disabled { opacity: .5; cursor: default; }
+  input[type=month], input[type=text] { font: inherit; padding: 5px 6px; border: 1px solid #dadce0; border-radius: 6px; width: 100%; box-sizing: border-box; }
+  label { display: block; margin: 8px 0 3px; font-size: 12px; color: #5f6368; }
+  .drop { border: 2px dashed #dadce0; border-radius: 8px; padding: 14px; text-align: center; color: #5f6368; cursor: pointer; }
+  .drop.over { border-color: #1a73e8; background: #e8f0fe; }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  td { padding: 4px 2px; border-bottom: 1px solid #f1f3f4; vertical-align: top; }
+  td.num { text-align: right; white-space: nowrap; }
+  #msg { margin: 8px 0; padding: 8px; border-radius: 6px; display: none; white-space: pre-wrap; }
+  #msg.ok { display: block; background: #e6f4ea; color: #137333; }
+  #msg.err { display: block; background: #fce8e6; color: #c5221f; }
+  #msg.busy { display: block; background: #f1f3f4; color: #5f6368; }
+  details summary { cursor: pointer; color: #5f6368; font-size: 12px; }
+</style>
+</head>
+<body>
+  <h2>BJC売上 月次処理</h2>
+  <div class="muted">ACE受注CSV → 貼付用（分析）→ freee取込データ</div>
+
+  <div id="msg"></div>
+
+  <div class="card">
+    <label for="month">対象月（売上日）</label>
+    <div class="row">
+      <input type="month" id="month">
+      <button onclick="saveMonth()">変更</button>
+    </div>
+    <div class="row" style="margin-top:6px"><span class="muted">貼付用の状態</span><span id="monthStatus" class="badge">-</span></div>
+  </div>
+
+  <div class="card">
+    <div class="row"><span class="step">1. 受注CSVを取り込む</span><span id="b-raw" class="badge">未</span></div>
+    <div id="drop" class="drop" style="margin-top:8px">ACEの受注CSVをここにドロップ<br><span class="muted">またはクリックして選択</span></div>
+    <input type="file" id="file" accept=".csv" style="display:none">
+    <div class="row" style="margin-top:6px">
+      <span class="muted" id="rawInfo"></span>
+      <button onclick="run('importDrive')">Driveの最新を使う</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="row"><span class="step">2. 貼付用を更新</span><span id="b-detail" class="badge">未</span></div>
+    <div class="row" style="margin-top:6px"><span class="muted" id="detailInfo"></span><button onclick="run('detail')">実行</button></div>
+  </div>
+
+  <div class="card">
+    <div class="row"><span class="step">3. freee取込データを作る</span><span id="b-freee" class="badge">未</span></div>
+    <div class="row" style="margin-top:6px"><span class="muted" id="freeeInfo"></span><button onclick="run('freee')">実行</button></div>
+    <table id="checks" style="margin-top:8px"></table>
+  </div>
+
+  <div class="card">
+    <div class="row"><span class="step">4. CSVをDriveに書き出す</span><span id="b-export" class="badge">未</span></div>
+    <div class="row" style="margin-top:6px"><span class="muted">freeeに取り込むCSV（Shift_JIS）</span><button onclick="run('export')">書き出す</button></div>
+  </div>
+
+  <div class="row" style="margin:12px 0">
+    <button class="primary" onclick="run('all')">2→3 をまとめて実行</button>
+    <button onclick="confirmMonth()">この月を確定</button>
+  </div>
+
+  <details>
+    <summary>設定</summary>
+    <label for="folderUrl">ACE_CSVフォルダURL（CSVの置き場・控え）</label>
+    <input type="text" id="folderUrl">
+    <label for="masterUrl">商品マスタURL</label>
+    <input type="text" id="masterUrl">
+    <label for="cpIds">CP商品ID（カンマ区切り）</label>
+    <input type="text" id="cpIds">
+    <div style="margin-top:8px"><button onclick="saveSettings()">設定を保存</button></div>
+    <div class="muted" style="margin-top:6px">EC取引先・振替品目・CP補填は同名のシートで編集します。</div>
+  </details>
+
+<script>
+  let busy = false;
+  const $ = id => document.getElementById(id);
+
+  function msg(text, kind) { const m = $('msg'); m.textContent = text; m.className = kind || ''; }
+  function setBusy(b, text) { busy = b; document.querySelectorAll('button').forEach(x => x.disabled = b); if (b) msg(text || '実行中…', 'busy'); }
+  function fail(e) { setBusy(false); msg(String(e && e.message || e), 'err'); }
+
+  function badge(id, text, cls) { const b = $(id); b.textContent = text; b.className = 'badge ' + (cls || ''); }
+
+  function render(s) {
+    if (s.needSetup) { msg('最初にメニューの［初回セットアップ］を実行してください。', 'err'); return; }
+    $('month').value = s.month;
+    $('folderUrl').value = s.folderUrl || '';
+    $('masterUrl').value = s.masterUrl || '';
+    $('cpIds').value = s.cpIds || '';
+    badge('monthStatus', s.detail.status === 'なし' ? '未作成' : s.detail.status, s.detail.status === '確定' ? 'lock' : (s.detail.status === '進行' ? 'done' : ''));
+    if (s.raw) { badge('b-raw', '済 ' + s.raw.at, 'done'); $('rawInfo').textContent = s.raw.file; } else { badge('b-raw', '未'); $('rawInfo').textContent = ''; }
+    if (s.detail.at) badge('b-detail', '済 ' + s.detail.at, 'done'); else badge('b-detail', '未');
+    $('detailInfo').textContent = s.detail.rows ? s.detail.rows.toLocaleString() + ' 行' : '';
+    const warns = (s.checks || []).filter(r => r[2] === '要確認').length;
+    if (s.freee) badge('b-freee', warns ? '要確認 ' + warns : '済 ' + s.freee.at, warns ? 'warn' : 'done'); else badge('b-freee', '未');
+    if (s.exported) badge('b-export', '済 ' + s.exported.at, 'done'); else badge('b-export', '未');
+    $('checks').innerHTML = (s.checks || []).filter(r => r[0] && r[0] !== '作成日時').map(r =>
+      '<tr><td>' + esc(r[0]) + (r[3] ? '<div class="muted">' + esc(r[3]) + '</div>' : '') + '</td>' +
+      '<td class="num">' + esc(r[1]) + (r[2] ? '<br><span class="badge ' + (r[2] === 'OK' ? 'done' : 'warn') + '">' + esc(r[2]) + '</span>' : '') + '</td></tr>').join('');
+    const locked = s.detail.status === '確定';
+    ['drop'].forEach(id => $(id).style.opacity = locked ? .5 : 1);
+  }
+  function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+
+  function load() { google.script.run.withSuccessHandler(render).withFailureHandler(fail).getState(); }
+
+  function run(step) {
+    if (busy) return;
+    setBusy(true, { importDrive: 'Driveの最新CSVを取り込んでいます…', detail: '貼付用を更新しています…', freee: 'freee取込データを作っています…', export: 'CSVを書き出しています…', all: '貼付用とfreee取込データを作っています…' }[step]);
+    google.script.run.withSuccessHandler(r => { setBusy(false); render(r.state); msg('完了しました', 'ok'); })
+      .withFailureHandler(fail).runStep(step);
+  }
+
+  function confirmMonth() {
+    if (!confirm($('month').value + ' を確定します。以後この月の貼付用は更新されません。よろしいですか？')) return;
+    run('confirm');
+  }
+
+  function saveMonth() { saveSettings(); }
+  function saveSettings() {
+    setBusy(true, '保存しています…');
+    google.script.run.withSuccessHandler(s => { setBusy(false); render(s); msg('保存しました', 'ok'); }).withFailureHandler(fail)
+      .saveSettingsFromUi({ month: $('month').value, folderUrl: $('folderUrl').value, masterUrl: $('masterUrl').value, cpIds: $('cpIds').value });
+  }
+
+  // CSVアップロード：取り込んだら 2→3 まで続けて実行
+  function upload(file) {
+    if (!file || busy) return;
+    if (!/\.csv$/i.test(file.name)) { msg('CSVファイルを選んでください。', 'err'); return; }
+    setBusy(true, file.name + ' を読み込んでいます…（' + Math.round(file.size / 1024 / 1024) + 'MB）');
+    const reader = new FileReader();
+    reader.onload = () => {
+      const b64 = reader.result.split(',')[1];
+      msg('取り込み → 貼付用 → freee取込データ を実行しています…', 'busy');
+      google.script.run.withSuccessHandler(r => { setBusy(false); render(r.state); msg('取り込みから freee取込データまで完了しました', 'ok'); })
+        .withFailureHandler(fail).uploadAndRunAll(b64, file.name);
+    };
+    reader.onerror = () => fail('ファイルを読めませんでした');
+    reader.readAsDataURL(file);
+  }
+  const drop = $('drop');
+  drop.onclick = () => $('file').click();
+  $('file').onchange = e => upload(e.target.files[0]);
+  drop.ondragover = e => { e.preventDefault(); drop.classList.add('over'); };
+  drop.ondragleave = () => drop.classList.remove('over');
+  drop.ondrop = e => { e.preventDefault(); drop.classList.remove('over'); upload(e.dataTransfer.files[0]); };
+
+  load();
+</script>
+</body>
+</html>

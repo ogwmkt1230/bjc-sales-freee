@@ -26,7 +26,24 @@ function importAceCsv() {
   }
   if (!latest) throw new Error('フォルダにCSVがありません。');
 
-  const text = decodeSjis_(latest.getBlob());
+  return importFromBlob_(latest.getBlob(), latest.getName());
+}
+
+/** サイドバーからのアップロード（base64） */
+function importUploadedCsv(base64, fileName) {
+  const blob = Utilities.newBlob(Utilities.base64Decode(base64), 'text/csv', fileName);
+  const cfg = readSettings_();
+  if (cfg.folderUrl) { // 控えとしてDriveフォルダにも保存
+    try { DriveApp.getFolderById(idFromUrl_(cfg.folderUrl)).createFile(blob.copyBlob().setName(fileName)); } catch (e) { /* 保存できなくても取込は続ける */ }
+  }
+  return importFromBlob_(blob, fileName);
+}
+
+/** CSVの中身を受注データシートに入れる（共通） */
+function importFromBlob_(blob, fileName) {
+  const cfg = readSettings_();
+  const mi = monthInfo_(cfg.month);
+  const text = decodeSjis_(blob);
   const rows = Utilities.parseCsv(text);
   const header = rows.shift().map(h => h.trim());
   const idx = RAW_HEADER.map(h => header.indexOf(h));
@@ -53,10 +70,11 @@ function importAceCsv() {
 
   PropertiesService.getDocumentProperties().setProperties({
     rawMonth: cfg.month,
-    rawFile: latest.getName(),
+    rawFile: fileName,
     rawAt: new Date().toISOString(),
   });
-  ss.toast(latest.getName() + ' から ' + out.length + ' 行を取り込みました（' + cfg.month + '）', '取込完了', 8);
+  ss.toast(fileName + ' から ' + out.length + ' 行を取り込みました（' + cfg.month + '）', '取込完了', 8);
+  return { rows: out.length, file: fileName };
 }
 
 function decodeSjis_(blob) {

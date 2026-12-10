@@ -20,10 +20,7 @@ function buildFreeeData() {
   const ss = SpreadsheetApp.getActive();
   const cfg = readSettings_();
   const mi = monthInfo_(cfg.month);
-  const props = PropertiesService.getDocumentProperties().getProperties();
-  if (props.rawMonth !== cfg.month) {
-    throw new Error('受注データは ' + (props.rawMonth || '未取込') + ' 分です。対象月 ' + cfg.month + ' のCSVを先に取り込んでください。');
-  }
+  const props = requireRawMonth_(cfg.month);
 
   const raw = ss.getSheetByName(SHEET.RAW).getDataRange().getDisplayValues();
   const H = raw.shift();
@@ -162,7 +159,7 @@ function buildFreeeData() {
   ch.getRange(1, 1, 1, 4).setFontWeight('bold');
   ch.getRange(2, 2, checks.length - 1, 1).setNumberFormat('#,##0');
   ch.setColumnWidth(1, 320); ch.setColumnWidth(4, 420);
-  ch.activate();
+  markDone_('freee', cfg.month);
   ss.toast('収入取引 ' + incOut.length + '行／振替伝票 ' + (trOut.length + adjOut.length) + '行／EC原価 ' + ecOut.length + '行', 'freee取込データを作成', 8);
 }
 
