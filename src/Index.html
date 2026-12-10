@@ -101,6 +101,29 @@
   .kpi .d { font-size: 12px; margin-top: 2px; } .kpi .d.up { color: var(--green); } .kpi .d.down { color: var(--red); }
   .chartbox { position: relative; height: 340px; }
 
+  /* 集計 */
+  .pv { display: grid; grid-template-columns: 280px minmax(0, 1fr); gap: 14px; align-items: start; }
+  .pv .ctrl { position: sticky; top: 72px; }
+  .pv .ctrl label { display: block; font-size: 12px; color: var(--sub); margin: 10px 0 4px; }
+  .pv .ctrl select { width: 100%; }
+  .pv .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .presets { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+  .presets button { font-size: 12px; padding: 3px 10px; border-radius: 999px; }
+  .fchips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .fchip { background: var(--accent-weak); color: #145d87; border-radius: 999px; padding: 2px 6px 2px 10px; font-size: 12px; display: inline-flex; align-items: center; gap: 4px; cursor: pointer; }
+  .fchip b { font-weight: 700; } .fchip .rm { border: 0; background: none; color: #145d87; padding: 0 4px; font-size: 14px; }
+  .pvwrap { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; overflow: auto; max-height: calc(100vh - 160px); }
+  table.pt th { cursor: pointer; white-space: nowrap; } table.pt th.sorted { color: var(--accent); }
+  table.pt td.dim { white-space: nowrap; max-width: 280px; overflow: hidden; text-overflow: ellipsis; }
+  table.pt tr.grand td { background: #f3f5f7; font-weight: 700; position: sticky; bottom: 0; }
+  table.pt td.cmpcol, table.pt th.cmpcol { background: #fbfaf3; }
+  .up { color: var(--green); } .down { color: var(--red); }
+  .pvhead { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; flex-wrap: wrap; }
+  .pvhead .info { color: var(--sub); font-size: 12px; margin-right: auto; }
+  .picklist { max-height: calc(100vh - 230px); overflow: auto; border: 1px solid var(--line); border-radius: 6px; }
+  .picklist label { display: flex; gap: 8px; align-items: center; padding: 5px 10px; border-bottom: 1px solid #f3f4f6; font-size: 12.5px; }
+  .picklist label span.v { flex: 1; } .picklist label span.n { color: var(--sub); font-variant-numeric: tabular-nums; }
+
   /* 設定 */
   .grid2 { display: grid; grid-template-columns: 180px 1fr; gap: 8px 12px; align-items: center; max-width: 820px; }
   .grid2 label { color: var(--sub); font-size: 12px; }
@@ -140,6 +163,7 @@
   <nav>
     <button class="nav on" data-view="home"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h6"/><path d="m15 16 2 2 4-4"/></svg><span>月次処理</span></button>
     <button class="nav" data-view="freee"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 10v10"/></svg><span>freee取込データ</span></button>
+    <button class="nav" data-view="pivot"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 3v18"/><path d="m13 14 2 2 3-3"/></svg><span>集計</span></button>
     <button class="nav" data-view="sales"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>売上グラフ</span></button>
     <div class="sep"></div>
     <button class="nav" data-view="settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg><span>設定</span></button>
@@ -208,6 +232,41 @@
     <div class="twocol">
       <div class="panel"><h2>取引先 上位15社<span class="r muted" id="topMonth"></span></h2><table class="t" id="topTable"></table></div>
       <div class="panel"><h2>CP値引と支払分割調整（税抜）</h2><div class="chartbox" style="height:300px"><canvas id="chAdj"></canvas></div></div>
+    </div>
+  </section>
+
+  <!-- 集計 -->
+  <section class="view" id="v-pivot">
+    <div class="pv">
+      <div class="panel ctrl">
+        <h2>集計のしかた</h2>
+        <div class="presets" id="presets"></div>
+        <label>行（上から順にまとめる）</label>
+        <select id="pr1"></select>
+        <select id="pr2" style="margin-top:6px"></select>
+        <select id="pr3" style="margin-top:6px"></select>
+        <label>列</label>
+        <select id="pcol"></select>
+        <label>数字</label>
+        <select id="pmeasure">
+          <option value="ex">売上高（税抜）</option><option value="qty">数量</option><option value="cost">原価</option><option value="gp">粗利</option><option value="gpr">粗利率</option>
+        </select>
+        <label>期間</label>
+        <div class="row2"><select id="pfrom"></select><select id="pto"></select></div>
+        <label>比較</label>
+        <select id="pcmp"><option value="">比較しない</option><option value="prev">直前の同じ長さの期間</option><option value="yoy">前年同期</option></select>
+        <label>絞り込み</label>
+        <div class="fchips" id="pfilters"></div>
+        <button id="paddf" style="margin-top:6px">＋ 絞り込みを足す</button>
+        <div style="display:flex;gap:8px;margin-top:14px"><button class="primary" id="prun">集計する</button><button id="pattr" title="商品ブランド・カテゴリ・原価を商品マスタから読み直す">商品マスタを読み直す</button></div>
+        <div class="muted" id="pattrInfo" style="margin-top:8px"></div>
+      </div>
+      <div>
+        <div class="pvhead"><span class="info" id="pinfo">左で軸を選んで「集計する」</span><button id="pchartBtn">グラフ</button><button id="pcsv">CSVで保存</button></div>
+        <div class="panel" id="pchartBox" style="display:none"><div class="chartbox"><canvas id="chPivot"></canvas></div></div>
+        <div class="pvwrap"><table class="t pt" id="ptable"></table></div>
+        <div class="muted" style="margin-top:8px">原価は 商品マスタの原価 × 数量。原価が登録されていない商品は原価0で計算し、件数を上に表示します。都道府県・受注経路・倉庫は、この仕組みで取り込んだ月から集計できます（それ以前の月は「未取得」）。</div>
+      </div>
     </div>
   </section>
 
@@ -280,13 +339,14 @@ async function call(fn, label, ...args) {
 }
 
 // ---------- 画面切り替え ----------
-const TITLES = { home: '月次処理', freee: 'freee取込データ', sales: '売上グラフ', settings: '設定', help: '使い方' };
+const TITLES = { home: '月次処理', freee: 'freee取込データ', pivot: '集計', sales: '売上グラフ', settings: '設定', help: '使い方' };
 function show(view) {
   document.querySelectorAll('.nav[data-view]').forEach(b => b.classList.toggle('on', b.dataset.view === view));
   document.querySelectorAll('.view').forEach(v => v.classList.toggle('on', v.id === 'v-' + view));
   $('pageTitle').textContent = TITLES[view];
   if (view === 'freee') loadFreee();
   if (view === 'sales') loadSales();
+  if (view === 'pivot') loadPivotMeta();
   if (view === 'settings') loadTables();
 }
 document.querySelectorAll('.nav[data-view]').forEach(b => b.onclick = () => show(b.dataset.view));
@@ -400,9 +460,9 @@ document.querySelectorAll('#ftabs .tab').forEach(t => t.onclick = () => {
 });
 ['fq', 'facct', 'fedited'].forEach(id => $(id).oninput = renderFreee);
 
-let dRow = -1;
+let dRow = -1, drawerMode = 'row';
 function openRow(i) {
-  dRow = i;
+  dRow = i; drawerMode = 'row'; $('dSave').textContent = '保存';
   const r = freee.rows[i], amt = freee.amountCols || [];
   $('dTitle').textContent = freee.label + '　' + (i + 1) + ' 行目';
   $('dNote').textContent = (freee.edited || []).includes(i) ? '手修正済みの行です' : '';
@@ -412,6 +472,7 @@ function openRow(i) {
 function closeDrawer() { $('drawer').classList.remove('open'); $('bg').style.display = 'none'; }
 $('dX').onclick = $('dCancel').onclick = $('bg').onclick = closeDrawer;
 $('dSave').onclick = async () => {
+  if (drawerMode === 'filter') return applyFilterPick();
   const vals = freee.header.map((_, c) => $('dBody').querySelector(`[data-c="${c}"]`).value);
   freee = await call('saveFreeeRow', '保存しています…', fkind, dRow, vals);
   closeDrawer(); renderFreee(); toast('保存しました（CSVは書き出し直してください）'); if (home && home.freee) home.freee.edited = (home.freee.edited || 0) + 1;
@@ -486,6 +547,130 @@ function bindDel() { $('tables').querySelectorAll('td.x button').forEach(b => b.
 $('saveBasic').onclick = async () => {
   renderHome(await call('saveBasicSettings', '保存しています…', { folderUrl: $('sFolder').value, masterUrl: $('sMaster').value, cpIds: $('sCp').value, routeA: $('sRoute').value, users: $('sUsers').value }));
   toast('保存しました');
+};
+
+// ---------- 集計 ----------
+let pmeta = null, pres = null, pfilters = { '科目区分': ['売上高'] }, psort = { col: 'total', dir: -1 };
+const PRESETS = [
+  { name: 'ブランド別の推移', rows: ['商品ブランド'], col: '月度', measure: 'ex' },
+  { name: '販路×ブランド', rows: ['販路', '商品ブランド'], col: '', measure: 'ex' },
+  { name: '取引先別の粗利', rows: ['取引先'], col: '', measure: 'gp', cmp: 'prev' },
+  { name: '商品別の数量推移', rows: ['商品'], col: '月度', measure: 'qty' },
+  { name: '都道府県別', rows: ['都道府県'], col: '', measure: 'ex' },
+  { name: '受注経路×倉庫', rows: ['受注経路', '倉庫'], col: '月度', measure: 'ex' },
+];
+async function loadPivotMeta(force) {
+  if (pmeta && !force) return;
+  pmeta = await call('getPivotMeta', '読み込み中…');
+  const opt = (sel, blank) => (blank ? `<option value="">${blank}</option>` : '') + pmeta.dims.map(d => `<option ${d === sel ? 'selected' : ''}>${d}</option>`).join('');
+  $('pr1').innerHTML = opt('商品ブランド'); $('pr2').innerHTML = opt('', '（なし）'); $('pr3').innerHTML = opt('', '（なし）'); $('pcol').innerHTML = opt('月度', '（列に分けない）');
+  const mopt = sel => pmeta.months.map(m => `<option ${m === sel ? 'selected' : ''}>${m}</option>`).join('');
+  $('pfrom').innerHTML = mopt(pmeta.months[0]); $('pto').innerHTML = mopt(pmeta.months[pmeta.months.length - 1]);
+  $('presets').innerHTML = PRESETS.map((p, i) => `<button data-p="${i}">${esc(p.name)}</button>`).join('');
+  $('presets').querySelectorAll('[data-p]').forEach(b => b.onclick = () => applyPreset(PRESETS[b.dataset.p]));
+  $('pattrInfo').textContent = pmeta.hasAttr ? '商品マスタの読み込み：' + (pmeta.attrAt || '済') : '商品マスタがまだ読み込まれていません（ブランド・原価は「未登録」になります）';
+  renderFilters();
+}
+function applyPreset(p) {
+  $('pr1').value = p.rows[0] || ''; $('pr2').value = p.rows[1] || ''; $('pr3').value = p.rows[2] || '';
+  $('pcol').value = p.col || ''; $('pmeasure').value = p.measure || 'ex'; $('pcmp').value = p.cmp || '';
+  runPivot();
+}
+function renderFilters() {
+  const keys = Object.keys(pfilters).filter(k => pfilters[k] && pfilters[k].length);
+  $('pfilters').innerHTML = keys.map(k => `<span class="fchip" data-k="${esc(k)}"><b>${esc(k)}</b>${esc(pfilters[k].length === 1 ? pfilters[k][0] : pfilters[k].length + '件')}<button class="rm" data-rm="${esc(k)}">×</button></span>`).join('') || '<span class="muted">なし（すべて）</span>';
+  $('pfilters').querySelectorAll('[data-rm]').forEach(b => b.onclick = e => { e.stopPropagation(); delete pfilters[b.dataset.rm]; renderFilters(); });
+  $('pfilters').querySelectorAll('.fchip').forEach(c => c.onclick = () => openFilterPick(c.dataset.k));
+}
+let pickDim = '';
+async function openFilterPick(dim) {
+  drawerMode = 'filter'; $('dSave').textContent = 'この条件で絞り込む'; $('dNote').textContent = '';
+  $('dTitle').textContent = '絞り込み';
+  $('dBody').innerHTML = `<div class="f"><div class="fl">軸</div><select id="pkDim" style="width:100%">${pmeta.dims.map(d => `<option ${d === dim ? 'selected' : ''}>${d}</option>`).join('')}</select></div>
+    <div class="f"><input type="text" id="pkQ" placeholder="検索"></div><div style="display:flex;gap:8px;margin-bottom:6px"><button id="pkAll">表示中をすべて選ぶ</button><button id="pkNone">選択を外す</button></div><div class="picklist" id="pkList"><div class="muted" style="padding:10px">読み込み中…</div></div>`;
+  $('drawer').classList.add('open'); $('bg').style.display = 'block';
+  const load = async () => {
+    pickDim = $('pkDim').value;
+    const vals = await api('getPivotValues', pickDim);
+    const cur = new Set(pfilters[pickDim] || []);
+    $('pkList').innerHTML = vals.map(v => `<label data-v="${esc(v.value)}"><input type="checkbox" ${cur.has(v.value) ? 'checked' : ''} value="${esc(v.value)}"><span class="v">${esc(v.value)}</span><span class="n">${yen(v.ex)}</span></label>`).join('') || '<div class="muted" style="padding:10px">値がありません</div>';
+  };
+  $('pkDim').onchange = load;
+  $('pkQ').oninput = () => { const q = $('pkQ').value.trim(); $('pkList').querySelectorAll('label').forEach(l => l.style.display = !q || l.dataset.v.indexOf(q) >= 0 ? '' : 'none'); };
+  $('pkAll').onclick = () => $('pkList').querySelectorAll('label').forEach(l => { if (l.style.display !== 'none') l.querySelector('input').checked = true; });
+  $('pkNone').onclick = () => $('pkList').querySelectorAll('input').forEach(i => i.checked = false);
+  await load();
+}
+function applyFilterPick() {
+  const vals = [...$('pkList').querySelectorAll('input:checked')].map(i => i.value);
+  if (vals.length) pfilters[pickDim] = vals; else delete pfilters[pickDim];
+  closeDrawer(); renderFilters();
+}
+$('paddf').onclick = () => openFilterPick('商品ブランド');
+async function runPivot() {
+  const rows = [$('pr1').value, $('pr2').value, $('pr3').value].filter(Boolean);
+  if (!rows.length) { toast('行の軸を1つ以上選んでください', true); return; }
+  if ($('pfrom').value > $('pto').value) { toast('期間の始まりと終わりが逆です', true); return; }
+  pres = await call('getPivot', '集計しています…', { rows, col: $('pcol').value, filters: pfilters, from: $('pfrom').value, to: $('pto').value, compare: $('pcmp').value });
+  psort = { col: 'total', dir: -1 };
+  renderPivot();
+}
+$('prun').onclick = runPivot;
+['pmeasure'].forEach(id => $(id).onchange = () => pres && renderPivot());
+$('pattr').onclick = async () => { const r = await call('refreshProductAttrs', '商品マスタを読み込んでいます…'); toast('商品マスタを読み込みました（' + yen(r.rows) + ' 商品）'); pmeta = null; loadPivotMeta(); };
+function mval(a, m) {
+  if (!a) return null;
+  if (m === 'ex') return a.ex; if (m === 'qty') return a.qty; if (m === 'cost') return a.cost; if (m === 'gp') return a.ex - a.cost;
+  if (m === 'gpr') return a.ex ? (a.ex - a.cost) / a.ex : null;
+}
+function mfmt(v, m) { if (v == null) return ''; return m === 'gpr' ? (v * 100).toFixed(1) + '%' : yen(Math.round(v)); }
+function renderPivot() {
+  const r = pres; if (!r) return;
+  const m = $('pmeasure').value, hasCmp = !!r.compare, cols = r.col ? r.colKeys : [];
+  const list = r.list.slice();
+  const sv = g => psort.col === 'total' ? mval(g.total, m) : psort.col === 'cmp' ? mval(g.cmp, m) : psort.col === 'diff' ? (mval(g.total, m) || 0) - (mval(g.cmp, m) || 0)
+    : typeof psort.col === 'number' ? (psort.col < r.rows.length ? g.keys[psort.col] : mval(g.cells[cols[psort.col - r.rows.length]], m)) : 0;
+  list.sort((a, b) => { const x = sv(a), y = sv(b); if (typeof x === 'string' || typeof y === 'string') return String(x).localeCompare(String(y), 'ja') * psort.dir; return ((x == null ? -Infinity : x) - (y == null ? -Infinity : y)) * psort.dir; });
+  const th = (label, key, cls) => `<th class="${cls || ''} ${psort.col === key ? 'sorted' : ''}" data-s="${key}">${esc(label)}${psort.col === key ? (psort.dir < 0 ? ' ▼' : ' ▲') : ''}</th>`;
+  let h = '<thead><tr>' + r.rows.map((d, i) => th(d, i)).join('') + cols.map((c, j) => th(c || '（空）', r.rows.length + j, 'num')).join('') + th('合計', 'total', 'num');
+  if (hasCmp) h += th(r.compare.label + '（' + r.compare.from + '〜' + r.compare.to + '）', 'cmp', 'num cmpcol') + th('増減', 'diff', 'num cmpcol') + '<th class="num cmpcol">増減率</th>';
+  h += '</tr></thead><tbody>';
+  const diffCells = (a, b) => {
+    const x = mval(a, m), y = mval(b, m); if (x == null || y == null) return '<td class="num cmpcol"></td><td class="num cmpcol"></td>';
+    const d = x - y, rate = m === 'gpr' ? null : (y ? d / Math.abs(y) : null);
+    return `<td class="num cmpcol ${d >= 0 ? 'up' : 'down'}">${m === 'gpr' ? (d * 100 >= 0 ? '+' : '') + (d * 100).toFixed(1) + 'pt' : (d >= 0 ? '+' : '') + yen(Math.round(d))}</td><td class="num cmpcol ${d >= 0 ? 'up' : 'down'}">${rate == null ? '' : (rate >= 0 ? '+' : '') + (rate * 100).toFixed(1) + '%'}</td>`;
+  };
+  h += list.map(g => '<tr>' + g.keys.map(k => `<td class="dim" title="${esc(k)}">${esc(k)}</td>`).join('') + cols.map(c => `<td class="num">${mfmt(mval(g.cells[c], m), m)}</td>`).join('') +
+    `<td class="num"><b>${mfmt(mval(g.total, m), m)}</b></td>` + (hasCmp ? `<td class="num cmpcol">${mfmt(mval(g.cmp, m), m)}</td>` + diffCells(g.total, g.cmp) : '') + '</tr>').join('');
+  const gc = {}; cols.forEach(c => { gc[c] = { ex: 0, qty: 0, cost: 0, n: 0 }; r.list.forEach(g => { const a = g.cells[c]; if (a) { gc[c].ex += a.ex; gc[c].qty += a.qty; gc[c].cost += a.cost; } }); });
+  h += `<tr class="grand"><td colspan="${r.rows.length}">合計${r.count > r.list.length ? '（上位' + r.list.length + '行のみ表示）' : ''}</td>` + cols.map(c => `<td class="num">${mfmt(mval(gc[c], m), m)}</td>`).join('') +
+    `<td class="num">${mfmt(mval(r.grand, m), m)}</td>` + (hasCmp ? `<td class="num cmpcol">${mfmt(mval(r.grandCmp, m), m)}</td>` + diffCells(r.grand, r.grandCmp) : '') + '</tr></tbody>';
+  $('ptable').innerHTML = h;
+  $('ptable').querySelectorAll('th[data-s]').forEach(t => t.onclick = () => { const k = isNaN(Number(t.dataset.s)) ? t.dataset.s : Number(t.dataset.s); psort = { col: k, dir: psort.col === k ? -psort.dir : -1 }; renderPivot(); });
+  const fl = Object.keys(pfilters).filter(k => pfilters[k].length).map(k => k + '：' + (pfilters[k].length === 1 ? pfilters[k][0] : pfilters[k].length + '件')).join('、');
+  $('pinfo').innerHTML = `${esc(r.from)}〜${esc(r.to)}　${yen(r.count)} 行` + (fl ? '　絞り込み：' + esc(fl) : '') + (r.noCost && (m === 'cost' || m === 'gp' || m === 'gpr') ? `　<span class="chip amber">原価未登録 ${yen(r.noCost)} 件</span>` : '');
+  if ($('pchartBox').style.display !== 'none') drawPivotChart();
+}
+function drawPivotChart() {
+  const r = pres; if (!r || !window.Chart) return;
+  const m = $('pmeasure').value; const label = g => g.keys.join(' / ');
+  charts.p && charts.p.destroy();
+  const top = r.list.slice(0, r.col === '月度' ? 8 : 20);
+  const fmt = v => m === 'gpr' ? (v * 100).toFixed(0) + '%' : Math.abs(v) >= 1e8 ? (v / 1e8).toFixed(1) + '億' : Math.abs(v) >= 1e4 ? (v / 1e4).toFixed(0) + '万' : v;
+  const cfg = r.col === '月度'
+    ? { type: 'line', data: { labels: r.colKeys, datasets: top.map((g, i) => ({ label: label(g), data: r.colKeys.map(c => mval(g.cells[c], m)), borderColor: PALETTE[i % PALETTE.length], backgroundColor: PALETTE[i % PALETTE.length], tension: .2 })) } }
+    : { type: 'bar', data: { labels: top.map(label), datasets: [{ label: $('pmeasure').selectedOptions[0].text, data: top.map(g => mval(g.total, m)), backgroundColor: '#1a73a8', borderRadius: 2 }] }, options: { indexAxis: 'y' } };
+  cfg.options = Object.assign({ maintainAspectRatio: false, plugins: { legend: { position: 'bottom', display: r.col === '月度' }, tooltip: { callbacks: { label: c => (c.dataset.label ? c.dataset.label + '：' : '') + mfmt(c.raw, m) } } },
+    scales: r.col === '月度' ? { y: { ticks: { callback: fmt } } } : { x: { ticks: { callback: fmt } } } }, cfg.options || {});
+  charts.p = new Chart($('chPivot'), cfg);
+}
+$('pchartBtn').onclick = () => { const b = $('pchartBox'); b.style.display = b.style.display === 'none' ? '' : 'none'; if (b.style.display !== 'none') drawPivotChart(); };
+$('pcsv').onclick = () => {
+  if (!pres) return;
+  const rows = [...$('ptable').querySelectorAll('tr')].map(tr => [...tr.children].map(td => td.textContent.replace(/ [▲▼]$/, '')));
+  const csv = rows.map(r => r.map(x => /[",\n]/.test(x) ? '"' + x.replace(/"/g, '""') + '"' : x.replace(/,(?=\d{3})/g, '')).join(',')).join('\r\n');
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv' }));
+  a.download = '集計_' + pres.from + '_' + pres.to + '.csv'; a.click();
 };
 
 loadHome();
