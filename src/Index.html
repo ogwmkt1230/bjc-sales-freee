@@ -1,0 +1,494 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  /* デザインは「フルフィル依頼チケット」と揃える */
+  :root {
+    --bg: #f4f5f7; --panel: #ffffff; --line: #e5e7eb; --text: #1f2937; --sub: #6b7280;
+    --accent: #1a73a8; --accent-weak: #e8f2f8; --side-w: 220px; --red: #c62828; --red-bg: #fdecea; --amber-bg: #fff6d6; --amber: #8a6100;
+    --green: #1a7f37; --green-bg: #eaf6ec; --chip: #eef1f5;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Noto Sans JP", "Hiragino Sans", "Yu Gothic UI", sans-serif; background: var(--bg); color: var(--text);
+         font-size: 13px; letter-spacing: .02em; -webkit-font-smoothing: antialiased; }
+  .app { display: flex; min-height: 100vh; }
+  .side { width: var(--side-w); flex: none; background: #fff; border-right: 1px solid var(--line); position: sticky; top: 0; height: 100vh;
+          display: flex; flex-direction: column; z-index: 6; transition: width .15s; }
+  .side .brand { height: 56px; display: flex; align-items: center; justify-content: space-between; padding: 0 12px 0 18px; }
+  .side .logo { color: var(--accent); font-weight: 700; font-size: 15px; white-space: nowrap; overflow: hidden; }
+  .side .fold { border: 0; background: none; color: var(--sub); font-size: 16px; padding: 4px 6px; cursor: pointer; }
+  .side nav { display: flex; flex-direction: column; padding: 6px 0; }
+  .side .nav { border: 0; border-radius: 0; background: none; text-align: left; display: flex; align-items: center; gap: 12px; padding: 10px 18px;
+               color: #374151; font-size: 13px; position: relative; white-space: nowrap; cursor: pointer; font-family: inherit; }
+  .side .nav:hover { background: #f7f9fb; }
+  .side .nav svg { width: 18px; height: 18px; flex: none; stroke: currentColor; fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+  .side .nav.on { background: var(--accent-weak); color: var(--accent); font-weight: 700; }
+  .side .nav.on::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--accent); }
+  .side .sep { height: 1px; background: var(--line); margin: 6px 14px; }
+  body.folded { --side-w: 56px; }
+  body.folded .side .logo, body.folded .side .nav span { display: none; }
+  body.folded .side .brand { justify-content: center; padding: 0; }
+  body.folded .side .nav { justify-content: center; padding: 10px 0; }
+  .mainwrap { flex: 1; min-width: 0; }
+  header { position: sticky; top: 0; z-index: 5; background: var(--panel); border-bottom: 1px solid var(--line); padding: 10px 20px;
+           display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; min-height: 56px; }
+  h1 { font-size: 16px; margin: 0 8px 0 0; font-weight: 700; }
+  .me { margin-left: auto; color: #374151; font-weight: 500; white-space: nowrap; }
+  select, input[type=text], input[type=month], input[type=number], textarea {
+    font: inherit; border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; background: #fff; color: var(--text); }
+  button { font: inherit; border: 1px solid var(--line); background: #fff; border-radius: 6px; padding: 5px 12px; cursor: pointer; white-space: nowrap; }
+  button:hover { border-color: #b9c1cc; }
+  button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  button.danger { color: var(--red); }
+  button:disabled { opacity: .5; cursor: default; }
+  .page { padding: 16px 20px 40px; }
+  .view { display: none; } .view.on { display: block; }
+  .chip { display: inline-block; background: var(--chip); border-radius: 4px; padding: 1px 7px; font-size: 11px; color: var(--sub); white-space: nowrap; }
+  .chip.ok { background: var(--green-bg); color: var(--green); font-weight: 700; }
+  .chip.warn { background: var(--red-bg); color: var(--red); font-weight: 700; }
+  .chip.lock { background: var(--accent-weak); color: #145d87; font-weight: 700; }
+  .chip.amber { background: var(--amber-bg); color: var(--amber); font-weight: 700; }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; margin-bottom: 14px; }
+  .panel h2 { font-size: 14px; margin: 0 0 10px; display: flex; align-items: center; gap: 8px; }
+  .panel h2 .r { margin-left: auto; font-weight: 400; }
+  .muted { color: var(--sub); font-size: 12px; }
+
+  /* 月次処理：ステップ */
+  .steps { display: grid; grid-template-columns: repeat(5, minmax(150px, 1fr)); gap: 10px; margin-bottom: 14px; }
+  .step { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 12px; display: flex; flex-direction: column; gap: 8px; min-height: 128px; }
+  .step.done { border-top: 3px solid var(--green); }
+  .step.warn { border-top: 3px solid var(--red); }
+  .step .n { color: var(--sub); font-size: 11px; font-weight: 700; }
+  .step .t { font-weight: 700; font-size: 14px; }
+  .step .s { font-size: 12px; color: var(--sub); flex: 1; }
+  .step button { align-self: flex-start; }
+  .drop { border: 2px dashed #cfd6de; border-radius: 10px; padding: 26px; text-align: center; color: var(--sub); cursor: pointer; background: #fafbfc; }
+  .drop b { color: var(--text); font-size: 14px; }
+  .drop.over { border-color: var(--accent); background: var(--accent-weak); }
+  .twocol { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 14px; }
+  table.t { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  table.t th { text-align: left; color: var(--sub); font-weight: 500; font-size: 11.5px; border-bottom: 1px solid var(--line); padding: 6px 8px; background: #fafbfc; position: sticky; top: 0; }
+  table.t td { border-bottom: 1px solid #f0f1f3; padding: 6px 8px; vertical-align: top; }
+  table.t td.num, table.t th.num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  table.t tr.click { cursor: pointer; } table.t tr.click:hover td { background: #f7f9fb; }
+  table.t tr.edited td:first-child { box-shadow: inset 3px 0 0 var(--amber); }
+  .months { display: flex; flex-wrap: wrap; gap: 6px; }
+  .mchip { border: 1px solid var(--line); background: #fff; border-radius: 999px; padding: 3px 10px; font-size: 12px; cursor: pointer; }
+  .mchip.on { border-color: var(--accent); color: var(--accent); font-weight: 700; }
+  .mchip .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 5px; background: #e0a800; vertical-align: middle; }
+  .mchip .dot.lock { background: var(--accent); }
+
+  /* freee取込データ */
+  .tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); margin-bottom: 12px; }
+  .tab { border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; padding: 8px 14px; color: var(--sub); font-weight: 500; }
+  .tab.on { color: var(--accent); border-bottom-color: var(--accent); font-weight: 700; }
+  .tablewrap { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; overflow: auto; max-height: calc(100vh - 230px); }
+  .toolbar { display: flex; gap: 8px; align-items: center; margin-bottom: 10px; flex-wrap: wrap; }
+  .toolbar #fq { width: 260px; }
+  .sum { margin-left: auto; display: flex; gap: 14px; font-size: 12px; color: var(--sub); }
+  .sum b { color: var(--text); font-variant-numeric: tabular-nums; }
+
+  /* グラフ */
+  .kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-bottom: 14px; }
+  .kpi { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; }
+  .kpi .l { color: var(--sub); font-size: 12px; } .kpi .v { font-size: 20px; font-weight: 700; margin-top: 4px; font-variant-numeric: tabular-nums; }
+  .kpi .d { font-size: 12px; margin-top: 2px; } .kpi .d.up { color: var(--green); } .kpi .d.down { color: var(--red); }
+  .chartbox { position: relative; height: 340px; }
+
+  /* 設定 */
+  .grid2 { display: grid; grid-template-columns: 180px 1fr; gap: 8px 12px; align-items: center; max-width: 820px; }
+  .grid2 label { color: var(--sub); font-size: 12px; }
+  .grid2 input { width: 100%; }
+  table.edit td { padding: 3px 4px; } table.edit input { width: 100%; border-color: transparent; background: transparent; padding: 4px 6px; }
+  table.edit input:focus { border-color: var(--accent); background: #fff; outline: none; }
+  table.edit td.x { width: 34px; text-align: center; } table.edit td.x button { border: 0; color: var(--sub); padding: 2px 6px; }
+
+  /* 右から出る詳細（チケットと同じ） */
+  .drawer-bg { position: fixed; inset: 0; background: rgba(0,0,0,.25); display: none; z-index: 10; }
+  .drawer { position: fixed; top: 0; right: 0; bottom: 0; width: min(560px, 100%); background: #fff; z-index: 11; transform: translateX(100%);
+            transition: transform .18s; display: flex; flex-direction: column; }
+  .drawer.open { transform: none; }
+  .drawer .head { padding: 12px 18px 10px; border-bottom: 1px solid var(--line); display: flex; justify-content: space-between; align-items: center; }
+  .drawer .head h3 { margin: 0; font-size: 15px; }
+  .drawer .x { border: 0; background: none; font-size: 20px; line-height: 1; padding: 2px 6px; color: var(--sub); }
+  .drawer .body { padding: 14px 18px; overflow: auto; flex: 1; }
+  .drawer .f { margin-bottom: 10px; } .drawer .fl { font-size: 12px; color: var(--sub); margin-bottom: 4px; }
+  .drawer .f input { width: 100%; }
+  .drawer .foot { padding: 12px 18px; border-top: 1px solid var(--line); display: flex; gap: 8px; justify-content: flex-end; align-items: center; }
+  .drawer .foot .note { margin-right: auto; font-size: 12px; color: var(--amber); }
+
+  .toast { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); background: #1f2328; color: #fff; padding: 8px 16px; border-radius: 6px; display: none; z-index: 20; }
+  .toast.err { background: var(--red); }
+  .busy { position: fixed; inset: 0; background: rgba(255,255,255,.6); display: none; z-index: 30; align-items: center; justify-content: center; flex-direction: column; gap: 10px; color: #374151; font-weight: 500; }
+  .busy.show { display: flex; }
+  .spin { width: 26px; height: 26px; border: 3px solid #d6dde4; border-top-color: var(--accent); border-radius: 50%; animation: sp 1s linear infinite; }
+  @keyframes sp { to { transform: rotate(360deg); } }
+  .help h3 { font-size: 14px; margin: 16px 0 6px; } .help ol, .help ul { margin: 4px 0 8px 1.2em; padding: 0; line-height: 1.9; }
+  @media (max-width: 1100px) { .steps { grid-template-columns: repeat(2, minmax(0, 1fr)); } .twocol { grid-template-columns: 1fr; } .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+</style>
+</head>
+<body>
+<div class="app">
+<aside class="side">
+  <div class="brand"><span class="logo">BJC売上 月次処理</span><button class="fold" id="sideFold" title="メニューをたたむ">‹</button></div>
+  <nav>
+    <button class="nav on" data-view="home"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h6"/><path d="m15 16 2 2 4-4"/></svg><span>月次処理</span></button>
+    <button class="nav" data-view="freee"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 10v10"/></svg><span>freee取込データ</span></button>
+    <button class="nav" data-view="sales"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>売上グラフ</span></button>
+    <div class="sep"></div>
+    <button class="nav" data-view="settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg><span>設定</span></button>
+    <button class="nav" data-view="help"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.4 2.3c-.6.3-.9.8-.9 1.4v.6"/><path d="M12 17h.01"/></svg><span>使い方</span></button>
+  </nav>
+</aside>
+<div class="mainwrap">
+<header>
+  <h1 id="pageTitle">月次処理</h1>
+  <label class="muted" for="month">対象月</label>
+  <input type="month" id="month">
+  <span id="monthStatus" class="chip">-</span>
+  <button id="reload">再読込</button>
+  <span class="me" id="me"></span>
+</header>
+
+<div class="page">
+  <!-- 月次処理 -->
+  <section class="view on" id="v-home">
+    <div class="steps" id="steps"></div>
+    <div class="twocol">
+      <div>
+        <div class="panel">
+          <h2>受注CSVを入れる<span class="r muted">ACE 9000受注データ（売上日で範囲指定）</span></h2>
+          <div class="drop" id="drop"><b>CSVをここにドロップ</b><br>またはクリックして選ぶ。取込 → 貼付用 → freee取込データ まで続けて動きます</div>
+          <input type="file" id="file" accept=".csv" style="display:none">
+          <div style="display:flex;gap:8px;margin-top:10px;align-items:center">
+            <span class="muted" id="rawInfo"></span>
+            <button id="useDrive" style="margin-left:auto">Driveフォルダの最新CSVを使う</button>
+          </div>
+        </div>
+        <div class="panel">
+          <h2>月の状態</h2>
+          <div class="months" id="months"></div>
+          <div class="muted" style="margin-top:8px"><span class="mchip" style="cursor:default"><span class="dot"></span>進行</span> <span class="mchip" style="cursor:default"><span class="dot lock"></span>確定</span>　月を押すと対象月が切り替わります</div>
+        </div>
+      </div>
+      <div class="panel">
+        <h2>チェック<span class="r" id="checkBadge"></span></h2>
+        <table class="t" id="checks"></table>
+      </div>
+    </div>
+  </section>
+
+  <!-- freee取込データ -->
+  <section class="view" id="v-freee">
+    <div class="tabs" id="ftabs">
+      <button class="tab on" data-kind="income">収入取引</button>
+      <button class="tab" data-kind="transfer">振替伝票</button>
+      <button class="tab" data-kind="ec">EC原価振替</button>
+    </div>
+    <div class="toolbar">
+      <input type="text" id="fq" placeholder="取引先・科目・摘要で検索">
+      <select id="facct"><option value="">勘定科目：すべて</option></select>
+      <label class="muted"><input type="checkbox" id="fedited"> 手修正した行だけ</label>
+      <div class="sum" id="fsum"></div>
+    </div>
+    <div class="tablewrap"><table class="t" id="ftable"></table></div>
+    <div class="muted" style="margin-top:8px">行を押すと右に詳細が出て、修正できます。手修正した行は左に黄色の印が付きます。freee取込データを作り直すと、手修正は消えます。</div>
+  </section>
+
+  <!-- 売上グラフ -->
+  <section class="view" id="v-sales">
+    <div class="kpis" id="kpis"></div>
+    <div class="panel"><h2>販路別の売上高（税抜）<span class="r muted">貼付用の「売上高」。販路は設定の販路マスタで決まる（未登録は卸）</span></h2><div class="chartbox"><canvas id="chMonthly"></canvas></div></div>
+    <div class="twocol">
+      <div class="panel"><h2>取引先 上位15社<span class="r muted" id="topMonth"></span></h2><table class="t" id="topTable"></table></div>
+      <div class="panel"><h2>CP値引と支払分割調整（税抜）</h2><div class="chartbox" style="height:300px"><canvas id="chAdj"></canvas></div></div>
+    </div>
+  </section>
+
+  <!-- 設定 -->
+  <section class="view" id="v-settings">
+    <div class="panel">
+      <h2>基本設定<span class="r"><button class="primary" id="saveBasic">保存</button></span></h2>
+      <div class="grid2">
+        <label for="sFolder">ACE_CSVフォルダURL</label><input type="text" id="sFolder" placeholder="https://drive.google.com/drive/folders/...">
+        <label for="sMaster">商品マスタURL</label><input type="text" id="sMaster" placeholder="https://docs.google.com/spreadsheets/d/...">
+        <label for="sCp">CP商品ID</label><input type="text" id="sCp" placeholder="O02LR02006（複数はカンマ区切り）">
+        <label for="sRoute">収入データの決済種別</label><input type="text" id="sRoute" placeholder="売掛,都度請求,なし">
+        <label for="sUsers">利用者メール</label><input type="text" id="sUsers" placeholder="a@example.com, b@example.com（デプロイした人は常に使える）">
+      </div>
+    </div>
+    <div id="tables"></div>
+  </section>
+
+  <!-- 使い方 -->
+  <section class="view help" id="v-help">
+    <div class="panel">
+      <h2>毎月の流れ</h2>
+      <ol>
+        <li>上の「対象月」を選ぶ</li>
+        <li>設定 → CP補填 に、その月のCP補填の 伝票番号・勘定科目 を入れる（帳票「3-2.CP補填」のX列・W列）</li>
+        <li>ACEで 9000受注データ を売上日の範囲を指定してダウンロードし、月次処理の枠にドロップする</li>
+        <li>チェック欄に「要確認」が無いか見る。必要なら freee取込データ で行を直す</li>
+        <li>［CSVを書き出す］で freee取込用CSV をDriveに保存し、freeeに取り込む</li>
+        <li>freeeの確定申請が済んだら［この月を確定］。以後その月の貼付用は更新されない</li>
+      </ol>
+      <h3>計算のきまり</h3>
+      <ul>
+        <li>月度は売上日で決める。税率0%（支払分割調整）は会計に入れない</li>
+        <li>売掛・都度請求・なし は収入取引（取引先別）、それ以外は振替伝票（決済種別別）</li>
+        <li>消費税は freee方式（税込 − ROUNDUP(税込 ÷ (1+税率))）</li>
+        <li>EC原価は EC取引先の 数量 × 商品マスタの原価</li>
+      </ul>
+    </div>
+  </section>
+</div>
+</div>
+</div>
+
+<div class="drawer-bg" id="bg"></div>
+<aside class="drawer" id="drawer">
+  <div class="head"><h3 id="dTitle"></h3><button class="x" id="dX" title="閉じる">×</button></div>
+  <div class="body" id="dBody"></div>
+  <div class="foot"><span class="note" id="dNote"></span><button id="dCancel">閉じる</button><button class="primary" id="dSave">保存</button></div>
+</aside>
+<div class="toast" id="toast"></div>
+<div class="busy" id="busy"><div class="spin"></div><div id="busyText">処理中…</div></div>
+
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const yen = n => (Number(n) || 0).toLocaleString('ja-JP');
+let home = null, freee = null, fkind = 'income', sales = null, tables = null, charts = {};
+
+function api(fn, ...args) {
+  return new Promise((resolve, reject) => {
+    if (window.google && google.script && google.script.run) google.script.run.withSuccessHandler(resolve).withFailureHandler(reject)[fn](...args);
+    else resolve(window.MOCK ? window.MOCK[fn](...args) : null);
+  });
+}
+function busy(on, text) { $('busyText').textContent = text || '処理中…'; $('busy').classList.toggle('show', on); }
+function toast(msg, err) { const t = $('toast'); t.textContent = msg; t.className = 'toast' + (err ? ' err' : ''); t.style.display = 'block'; clearTimeout(t._h); t._h = setTimeout(() => t.style.display = 'none', err ? 8000 : 3000); }
+async function call(fn, label, ...args) {
+  busy(true, label);
+  try { return await api(fn, ...args); } catch (e) { toast(String(e && e.message || e), true); throw e; } finally { busy(false); }
+}
+
+// ---------- 画面切り替え ----------
+const TITLES = { home: '月次処理', freee: 'freee取込データ', sales: '売上グラフ', settings: '設定', help: '使い方' };
+function show(view) {
+  document.querySelectorAll('.nav[data-view]').forEach(b => b.classList.toggle('on', b.dataset.view === view));
+  document.querySelectorAll('.view').forEach(v => v.classList.toggle('on', v.id === 'v-' + view));
+  $('pageTitle').textContent = TITLES[view];
+  if (view === 'freee') loadFreee();
+  if (view === 'sales') loadSales();
+  if (view === 'settings') loadTables();
+}
+document.querySelectorAll('.nav[data-view]').forEach(b => b.onclick = () => show(b.dataset.view));
+$('sideFold').onclick = () => document.body.classList.toggle('folded');
+$('reload').onclick = () => { loadHome(); const v = document.querySelector('.view.on').id.slice(2); if (v !== 'home') show(v); };
+
+// ---------- 月次処理 ----------
+async function loadHome() { renderHome(await call('getHome', '読み込み中…')); }
+function renderHome(h) {
+  home = h;
+  if (!h) return;
+  $('me').textContent = h.me || '';
+  if (h.needSetup) { toast('最初にスプレッドシートのメニュー［freee取込］→［初回セットアップ］を実行してください', true); return; }
+  $('month').value = h.month;
+  const st = h.detail.status;
+  $('monthStatus').textContent = st === 'なし' ? '貼付用：未作成' : '貼付用：' + st;
+  $('monthStatus').className = 'chip ' + (st === '確定' ? 'lock' : st === '進行' ? 'amber' : '');
+  const warns = (h.checks || []).filter(r => r[2] === '要確認').length;
+  const steps = [
+    { n: 'STEP 1', t: '受注CSVを取り込む', done: !!h.raw, s: h.raw ? h.raw.file + '<br>' + h.raw.at : 'CSVを下の枠にドロップ', btn: null },
+    { n: 'STEP 2', t: '貼付用を更新', done: !!h.detail.at, s: h.detail.rows ? yen(h.detail.rows) + ' 行' + (h.detail.at ? '<br>' + h.detail.at : '') : '分析シートの明細', btn: ['detail', '実行'] },
+    { n: 'STEP 3', t: 'freee取込データを作る', done: !!h.freee && !warns, warn: !!h.freee && warns > 0,
+      s: h.freee ? (warns ? '要確認 ' + warns + ' 件' : 'チェックOK') + '<br>' + h.freee.at + (h.freee.edited ? '<br>手修正 ' + h.freee.edited + ' 行' : '') : '収入取引・振替伝票・EC原価', btn: ['freee', '実行'] },
+    { n: 'STEP 4', t: 'CSVを書き出す', done: !!h.exported, s: h.exported ? 'Driveに保存済み<br>' + h.exported.at : 'freee取込用（Shift_JIS）', btn: ['export', '書き出す'] },
+    { n: 'STEP 5', t: 'この月を確定', done: st === '確定', s: st === '確定' ? '確定済み（更新されません）' : 'freeeの確定申請が済んだら', btn: st === '確定' ? null : ['confirm', '確定する'] },
+  ];
+  $('steps').innerHTML = steps.map(x => `<div class="step ${x.warn ? 'warn' : x.done ? 'done' : ''}"><div class="n">${x.n}</div><div class="t">${x.t}</div><div class="s">${x.s}</div>` +
+    (x.btn ? `<button data-step="${x.btn[0]}" ${st === '確定' && x.btn[0] !== 'export' ? 'disabled' : ''}>${x.btn[1]}</button>` : '') + '</div>').join('');
+  $('steps').querySelectorAll('button[data-step]').forEach(b => b.onclick = () => runStep(b.dataset.step));
+  $('rawInfo').textContent = h.raw ? '取込済み：' + h.raw.file : '';
+  $('months').innerHTML = (h.months || []).map(m => `<span class="mchip ${m.month === h.month ? 'on' : ''}" data-m="${m.month}"><span class="dot ${m.status === '確定' ? 'lock' : ''}"></span>${m.month}</span>`).join('') || '<span class="muted">まだありません</span>';
+  $('months').querySelectorAll('[data-m]').forEach(c => c.onclick = () => changeMonth(c.dataset.m));
+  const rows = (h.checks || []).filter(r => r[0] && r[0] !== '作成日時');
+  $('checks').innerHTML = rows.length ? rows.map(r => `<tr><td>${esc(r[0])}${r[3] ? `<div class="muted">${esc(r[3])}</div>` : ''}</td><td class="num">${esc(r[1])}</td><td>${r[2] ? `<span class="chip ${r[2] === 'OK' ? 'ok' : 'warn'}">${esc(r[2])}</span>` : ''}</td></tr>`).join('')
+    : '<tr><td class="muted">この月のfreee取込データはまだ作られていません</td></tr>';
+  $('checkBadge').innerHTML = h.freee ? (warns ? `<span class="chip warn">要確認 ${warns}</span>` : '<span class="chip ok">すべてOK</span>') : '';
+  const s = h.settings || {};
+  $('sFolder').value = s.folderUrl || ''; $('sMaster').value = s.masterUrl || ''; $('sCp').value = s.cpIds || ''; $('sRoute').value = s.routeA || ''; $('sUsers').value = s.users || '';
+}
+const STEP_LABEL = { importDrive: 'Driveの最新CSVを取り込んでいます…', detail: '貼付用を更新しています…', freee: 'freee取込データを作っています…', export: 'CSVを書き出しています…', confirm: '確定しています…', all: '貼付用とfreee取込データを作っています…' };
+async function runStep(step) {
+  if (step === 'confirm' && !confirm(home.month + ' を確定します。以後この月の貼付用は更新されません。よろしいですか？')) return;
+  if (step === 'freee' && home.freee && home.freee.edited && !confirm('freee取込データを作り直すと、手修正した ' + home.freee.edited + ' 行は元に戻ります。続けますか？')) return;
+  const r = await call('runStep', STEP_LABEL[step], step);
+  renderHome(r.home); toast('完了しました'); freee = null; sales = null;
+}
+async function changeMonth(m) {
+  if (!m || (home && m === home.month)) return;
+  renderHome(await call('saveBasicSettings', '対象月を切り替えています…', { month: m }));
+  freee = null;
+}
+$('month').onchange = e => changeMonth(e.target.value);
+$('useDrive').onclick = () => runStep('importDrive');
+
+function upload(file) {
+  if (!file) return;
+  if (!/\.csv$/i.test(file.name)) { toast('CSVファイルを選んでください', true); return; }
+  if (home && home.detail.status === '確定') { toast(home.month + ' は確定済みです', true); return; }
+  busy(true, file.name + ' を読み込んでいます…（' + (file.size / 1048576).toFixed(1) + 'MB）');
+  const reader = new FileReader();
+  reader.onload = async () => {
+    busy(false);
+    try {
+      const r = await call('uploadAndRunAll', '取込 → 貼付用 → freee取込データ を実行しています…（数分かかることがあります）', reader.result.split(',')[1], file.name);
+      renderHome(r.home); toast('取り込みから freee取込データまで完了しました'); freee = null; sales = null;
+    } catch (e) { /* toast済み */ }
+  };
+  reader.onerror = () => { busy(false); toast('ファイルを読めませんでした', true); };
+  reader.readAsDataURL(file);
+}
+const drop = $('drop');
+drop.onclick = () => $('file').click();
+$('file').onchange = e => { upload(e.target.files[0]); e.target.value = ''; };
+drop.ondragover = e => { e.preventDefault(); drop.classList.add('over'); };
+drop.ondragleave = () => drop.classList.remove('over');
+drop.ondrop = e => { e.preventDefault(); drop.classList.remove('over'); upload(e.dataTransfer.files[0]); };
+
+// ---------- freee取込データ ----------
+const SHOW_COLS = {
+  income: [0, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12],
+  transfer: [0, 3, 9, 14, 15, 16, 17, 28, 29, 30, 31],
+  ec: [0, 3, 6, 7, 8, 14, 28, 31],
+};
+async function loadFreee(force) {
+  if (!freee || force || freee.kind !== fkind) freee = await call('getFreeeData', '読み込み中…', fkind);
+  const acctCol = freee.header.indexOf('勘定科目') >= 0 ? freee.header.indexOf('勘定科目') : freee.header.indexOf('借方勘定科目');
+  const accts = [...new Set(freee.rows.map(r => r[acctCol]).filter(Boolean))];
+  const cur = $('facct').value;
+  $('facct').innerHTML = '<option value="">勘定科目：すべて</option>' + accts.map(a => `<option ${a === cur ? 'selected' : ''}>${esc(a)}</option>`).join('');
+  renderFreee();
+}
+function renderFreee() {
+  if (!freee) return;
+  const cols = SHOW_COLS[fkind].filter(c => c < freee.header.length);
+  const q = $('fq').value.trim(), acct = $('facct').value, onlyEdited = $('fedited').checked;
+  const acctCol = freee.header.indexOf('勘定科目') >= 0 ? freee.header.indexOf('勘定科目') : freee.header.indexOf('借方勘定科目');
+  const edited = new Set(freee.edited || []);
+  const list = freee.rows.map((r, i) => ({ r, i })).filter(({ r, i }) =>
+    (!q || r.join(' ').indexOf(q) >= 0) && (!acct || r[acctCol] === acct) && (!onlyEdited || edited.has(i)));
+  const amt = freee.amountCols || [];
+  const amountCol = fkind === 'income' ? 8 : 14, taxCol = fkind === 'income' ? 10 : 30;
+  const total = list.reduce((s, x) => s + (Number(x.r[amountCol]) || 0), 0), tax = list.reduce((s, x) => s + (Number(x.r[taxCol]) || 0), 0);
+  $('fsum').innerHTML = `<span>${yen(list.length)} 行</span><span>金額 <b>${yen(total)}</b></span>` + (fkind === 'ec' ? '' : `<span>税額 <b>${yen(tax)}</b></span>`);
+  $('ftable').innerHTML = freee.header.length ? '<thead><tr>' + cols.map(c => `<th class="${amt.includes(c) ? 'num' : ''}">${esc(freee.header[c])}</th>`).join('') + '</tr></thead><tbody>' +
+    list.slice(0, 2000).map(({ r, i }) => `<tr class="click ${edited.has(i) ? 'edited' : ''}" data-i="${i}">` + cols.map(c => `<td class="${amt.includes(c) ? 'num' : ''}">${amt.includes(c) ? yen(r[c]) : esc(r[c])}</td>`).join('') + '</tr>').join('') + '</tbody>'
+    : '<tr><td class="muted" style="padding:20px">まだ作られていません。月次処理でfreee取込データを作ってください。</td></tr>';
+  $('ftable').querySelectorAll('tr[data-i]').forEach(tr => tr.onclick = () => openRow(Number(tr.dataset.i)));
+}
+document.querySelectorAll('#ftabs .tab').forEach(t => t.onclick = () => {
+  document.querySelectorAll('#ftabs .tab').forEach(x => x.classList.toggle('on', x === t)); fkind = t.dataset.kind; $('facct').value = ''; loadFreee(true);
+});
+['fq', 'facct', 'fedited'].forEach(id => $(id).oninput = renderFreee);
+
+let dRow = -1;
+function openRow(i) {
+  dRow = i;
+  const r = freee.rows[i], amt = freee.amountCols || [];
+  $('dTitle').textContent = freee.label + '　' + (i + 1) + ' 行目';
+  $('dNote').textContent = (freee.edited || []).includes(i) ? '手修正済みの行です' : '';
+  $('dBody').innerHTML = freee.header.map((h, c) => `<div class="f"><div class="fl">${esc(h)}</div><input type="${amt.includes(c) ? 'number' : 'text'}" data-c="${c}" value="${esc(r[c])}"></div>`).join('');
+  $('drawer').classList.add('open'); $('bg').style.display = 'block';
+}
+function closeDrawer() { $('drawer').classList.remove('open'); $('bg').style.display = 'none'; }
+$('dX').onclick = $('dCancel').onclick = $('bg').onclick = closeDrawer;
+$('dSave').onclick = async () => {
+  const vals = freee.header.map((_, c) => $('dBody').querySelector(`[data-c="${c}"]`).value);
+  freee = await call('saveFreeeRow', '保存しています…', fkind, dRow, vals);
+  closeDrawer(); renderFreee(); toast('保存しました（CSVは書き出し直してください）'); if (home && home.freee) home.freee.edited = (home.freee.edited || 0) + 1;
+};
+
+// ---------- 売上グラフ ----------
+const PALETTE = ['#1a73a8', '#5aa0cf', '#e0a800', '#1a7f37', '#8e6cc2', '#c62828'];
+async function loadSales(force) {
+  if (!sales || force) sales = await call('getSales', '集計しています…');
+  const s = sales; if (!s || !s.months.length) { $('kpis').innerHTML = '<div class="muted">貼付用にデータがありません</div>'; return; }
+  const totalOf = m => s.channels.reduce((a, ch) => a + ((s.byChannel[ch] || {})[m] || 0), 0);
+  const m = home && s.months.includes(home.month) ? home.month : s.months[s.months.length - 1];
+  const idx = s.months.indexOf(m), prev = idx > 0 ? s.months[idx - 1] : null;
+  const cur = totalOf(m), pv = prev ? totalOf(prev) : 0;
+  const ytd = s.months.slice(0, idx + 1).reduce((a, x) => a + totalOf(x), 0);
+  const ecShare = cur ? ((s.byChannel['EC'] || {})[m] || 0) + ((s.byChannel['EC（委託販売）'] || {})[m] || 0) : 0;
+  const diff = pv ? (cur - pv) / Math.abs(pv) * 100 : null;
+  $('kpis').innerHTML = [
+    ['売上高（' + m + '）', yen(cur), diff == null ? '' : `<div class="d ${diff >= 0 ? 'up' : 'down'}">前月比 ${diff >= 0 ? '+' : ''}${diff.toFixed(1)}%</div>`],
+    ['期首からの累計', yen(ytd), `<div class="d muted">${s.months[0]}〜${m}</div>`],
+    ['EC比率（' + m + '）', cur ? (ecShare / cur * 100).toFixed(1) + '%' : '-', `<div class="d muted">EC＋EC（委託販売）</div>`],
+    ['CP値引（' + m + '）', yen(s.cp[m] || 0), `<div class="d muted">状態：${esc(s.status[m] || '-')}</div>`],
+  ].map(k => `<div class="kpi"><div class="l">${k[0]}</div><div class="v">${k[1]}</div>${k[2]}</div>`).join('');
+
+  if (window.Chart) {
+    Chart.defaults.font.family = '"Noto Sans JP", sans-serif'; Chart.defaults.color = '#6b7280';
+    const fmtAxis = v => (v / 1e8).toFixed(1) + '億';
+    charts.m && charts.m.destroy();
+    charts.m = new Chart($('chMonthly'), { type: 'bar',
+      data: { labels: s.months, datasets: s.channels.map((ch, i) => ({ label: ch, data: s.months.map(x => (s.byChannel[ch] || {})[x] || 0), backgroundColor: PALETTE[i % PALETTE.length], borderRadius: 2, stack: 's' })) },
+      options: { maintainAspectRatio: false, plugins: { tooltip: { callbacks: { label: c => c.dataset.label + '：' + yen(c.raw) + ' 円', footer: items => '合計：' + yen(items.reduce((a, x) => a + x.raw, 0)) + ' 円' } }, legend: { position: 'bottom' } },
+        scales: { x: { stacked: true, grid: { display: false } }, y: { stacked: true, ticks: { callback: fmtAxis }, grid: { color: '#eef0f2' } } },
+        onClick: (e, els) => { if (els.length) renderTop(s.months[els[0].index]); } } });
+    charts.a && charts.a.destroy();
+    charts.a = new Chart($('chAdj'), { type: 'bar',
+      data: { labels: s.months, datasets: [{ label: 'CP値引', data: s.months.map(x => s.cp[x] || 0), backgroundColor: '#e0a800' }, { label: '支払分割調整', data: s.months.map(x => s.split[x] || 0), backgroundColor: '#9aa5b1' }] },
+      options: { maintainAspectRatio: false, plugins: { legend: { position: 'bottom' }, tooltip: { callbacks: { label: c => c.dataset.label + '：' + yen(c.raw) + ' 円' } } },
+        scales: { x: { grid: { display: false } }, y: { ticks: { callback: v => (v / 1e6).toFixed(0) + '百万' }, grid: { color: '#eef0f2' } } } } });
+  }
+  renderTop(m);
+}
+function renderTop(m) {
+  const list = (sales.top || {})[m] || [];
+  $('topMonth').textContent = m + '（グラフの棒を押すと月が変わります）';
+  $('topTable').innerHTML = '<thead><tr><th>#</th><th>取引先</th><th>販路</th><th class="num">売上高（税抜）</th></tr></thead><tbody>' +
+    list.map((c, i) => `<tr><td>${i + 1}</td><td>${esc(c.name)}<div class="muted">${esc(c.cid)}</div></td><td><span class="chip">${esc(c.ch)}</span></td><td class="num">${yen(c.ex)}</td></tr>`).join('') + '</tbody>';
+}
+
+// ---------- 設定 ----------
+const TABLE_ORDER = ['cp', 'ec', 'item', 'channel'];
+const TABLE_NOTE = { cp: 'その月のCP補填の伝票番号と勘定科目。帳票「3-2.CP補填」のX列・W列', ec: '原価をEC事業へ振り替える取引先。「マイナスをそのまま計上」に〇で符号を残す', item: '振替伝票の決済種別ごとの品目と摘要', channel: '売上グラフの販路。登録の無い取引先は「卸」' };
+async function loadTables(force) {
+  if (!tables || force) tables = await call('getTables', '読み込み中…');
+  $('tables').innerHTML = TABLE_ORDER.filter(k => tables[k]).map(k => {
+    const t = tables[k];
+    return `<div class="panel" data-t="${k}"><h2>${esc(t.label)}<span class="muted" style="font-weight:400">${esc(TABLE_NOTE[k] || '')}</span><span class="r"><button data-add="${k}">行を追加</button> <button class="primary" data-save="${k}">保存</button></span></h2>
+      <div style="max-height:360px;overflow:auto"><table class="t edit"><thead><tr>${t.header.map(h => `<th>${esc(h)}</th>`).join('')}<th></th></tr></thead><tbody>
+      ${t.rows.map(r => rowHtml(t.header, r)).join('')}</tbody></table></div></div>`;
+  }).join('');
+  $('tables').querySelectorAll('[data-add]').forEach(b => b.onclick = () => {
+    const k = b.dataset.add; const tb = document.querySelector(`[data-t="${k}"] tbody`); tb.insertAdjacentHTML('beforeend', rowHtml(tables[k].header, [])); bindDel(); tb.lastElementChild.querySelector('input').focus();
+  });
+  $('tables').querySelectorAll('[data-save]').forEach(b => b.onclick = async () => {
+    const k = b.dataset.save;
+    const rows = [...document.querySelectorAll(`[data-t="${k}"] tbody tr`)].map(tr => [...tr.querySelectorAll('input')].map(i => i.value));
+    tables = await call('saveTable', '保存しています…', k, rows); loadTables(); toast(tables[k].label + ' を保存しました'); sales = null;
+  });
+  bindDel();
+}
+function rowHtml(header, r) { return '<tr>' + header.map((_, j) => `<td><input type="text" value="${esc(r[j] || '')}"></td>`).join('') + '<td class="x"><button title="この行を消す">×</button></td></tr>'; }
+function bindDel() { $('tables').querySelectorAll('td.x button').forEach(b => b.onclick = () => b.closest('tr').remove()); }
+$('saveBasic').onclick = async () => {
+  renderHome(await call('saveBasicSettings', '保存しています…', { folderUrl: $('sFolder').value, masterUrl: $('sMaster').value, cpIds: $('sCp').value, routeA: $('sRoute').value, users: $('sUsers').value }));
+  toast('保存しました');
+};
+
+loadHome();
+</script>
+</body>
+</html>

@@ -160,6 +160,7 @@ function buildFreeeData() {
   ch.getRange(2, 2, checks.length - 1, 1).setNumberFormat('#,##0');
   ch.setColumnWidth(1, 320); ch.setColumnWidth(4, 420);
   markDone_('freee', cfg.month);
+  if (typeof clearEdits_ === 'function') clearEdits_(); // 作り直したら手修正の印は消える
   ss.toast('収入取引 ' + incOut.length + '行／振替伝票 ' + (trOut.length + adjOut.length) + '行／EC原価 ' + ecOut.length + '行', 'freee取込データを作成', 8);
 }
 

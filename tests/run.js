@@ -12,6 +12,7 @@ eval(load('00_設定.gs'));
 eval(load('01_取込.gs'));
 eval(load('02_freee.gs'));
 eval(load('04_明細.gs'));
+eval(load('05_WebApp.gs'));
 
 // ---- ダミーのシート ----
 const sheets = {};
@@ -31,14 +32,22 @@ function mkSheet(data) {
       };
     },
     setFrozenRows() {}, setColumnWidth() {}, activate() {}, getLastRow() { return this.data.length; },
+    getLastColumn() { return Math.max(0, ...this.data.map(r => r.length)); }, appendRow(r) { this.data.push(r); },
   };
 }
 global.SpreadsheetApp = {
   getActive: () => ({ getSheetByName: n => sheets[n], insertSheet: n => (sheets[n] = mkSheet([])), toast() {} }),
   flush() {},
 };
-global.PropertiesService = { getDocumentProperties: () => ({ getProperties: () => ({ rawMonth: '2026-09', rawFile: 'test.csv' }), setProperties() {} }) };
+const PROPS = { rawMonth: '2026-09', rawFile: 'test.csv' };
+global.PropertiesService = { getDocumentProperties: () => ({
+  getProperties: () => Object.assign({}, PROPS), getProperty: k => (k in PROPS ? PROPS[k] : null),
+  setProperties(o) { Object.assign(PROPS, o); }, setProperty(k, v) { PROPS[k] = v; }, deleteProperty(k) { delete PROPS[k]; },
+}) };
+let ACTIVE = 'owner@example.com';
+global.Session = { getEffectiveUser: () => ({ getEmail: () => 'owner@example.com' }), getActiveUser: () => ({ getEmail: () => ACTIVE }) };
 global.Utilities = { formatDate: () => 'now' };
+global.ScriptApp = { getService: () => ({ getUrl: () => '' }) };
 
 sheets['設定'] = mkSheet([['項目', '値', '説明']].concat(DEFAULT_SETTINGS));
 sheets['設定_EC取引先'] = mkSheet(DEFAULT_EC);
@@ -130,5 +139,42 @@ assert.strictEqual(res.rows, sep.length);
 // 確定済みの月は更新しない
 sheets['貼付用'].data.forEach((r, i) => { if (i > 0 && r[0] === '2026-09') r[1] = '確定'; });
 assert.throws(() => updateDetail(), /確定済み/);
+
+// ---- ウェブアプリのサーバー側 ----
+sheets['貼付用'].data.forEach((r, i) => { if (i > 0 && r[0] === '2026-09') r[1] = '進行'; });
+updateDetail(); buildFreeeData();
+const h = getHome();
+assert.strictEqual(h.month, '2026-09');
+assert.ok(h.months.some(m => m.month === '2026-08' && m.status === '確定'));
+assert.strictEqual(h.freee.edited, 0);
+
+const fd = getFreeeData('income');
+assert.strictEqual(fd.header[0], '収支区分');
+const before = fd.rows[0].slice();
+const changed = before.slice(); changed[8] = '1,234'; changed[11] = '手修正';
+const fd2 = saveFreeeRow('income', 0, changed);
+assert.strictEqual(fd2.rows[0][8], 1234, '金額は数値で保存');
+assert.deepStrictEqual(fd2.edited, [0]);
+assert.strictEqual(getHome().freee.edited, 1);
+assert.throws(() => saveFreeeRow('income', 0, ['x']), /列の数/);
+buildFreeeData();
+assert.strictEqual(getHome().freee.edited, 0, '作り直すと手修正の印は消える');
+
+sheets['販路マスタ'] = mkSheet([['顧客ID', '顧客名', '販路'], ['1774393', 'Amazon', 'EC']]);
+const sales = getSales();
+assert.ok(sales.months.includes('2026-08') && sales.months.includes('2026-09'));
+assert.strictEqual(sales.byChannel['EC']['2026-09'], 250, 'Amazonの売上高は販路EC');
+assert.strictEqual(sales.cp['2026-09'], -11000);
+assert.ok(sales.top['2026-09'].length > 0);
+
+const tb = saveTable('cp', [['123', '売上値引高'], ['', ''], ['456', '販売促進費_CP値引']]);
+assert.strictEqual(tb.cp.rows.length, 2, '空行は捨てる');
+assert.throws(() => saveTable('zzz', []), /不明な表/);
+
+ACTIVE = 'other@example.com';
+assert.throws(() => getHome(), /利用者メール/);
+sheets['設定'].data.push(['利用者メール', 'Other@Example.com', '']);
+assert.strictEqual(getHome().me, 'other@example.com', '登録した人は使える');
+ACTIVE = 'owner@example.com';
 
 console.log('OK: すべてのテストに通りました');

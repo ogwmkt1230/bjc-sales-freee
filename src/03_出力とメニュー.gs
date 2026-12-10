@@ -4,7 +4,7 @@
 
 function freeeMenu() {
   SpreadsheetApp.getUi().createMenu('freee取込')
-    .addItem('操作パネルを開く', 'showSidebar')
+    .addItem('専用画面を開く', 'openWebApp')
     .addItem('一括実行（取込→明細→freee）', 'runAll')
     .addSeparator()
     .addItem('1. ACEの受注CSVを取り込む', 'importAceCsv')
