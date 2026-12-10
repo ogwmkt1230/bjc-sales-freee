@@ -13,6 +13,7 @@ eval(load('01_取込.gs'));
 eval(load('02_freee.gs'));
 eval(load('04_明細.gs'));
 eval(load('05_WebApp.gs'));
+eval(load('06_集計.gs'));
 
 // ---- ダミーのシート ----
 const sheets = {};
@@ -74,7 +75,7 @@ sheets['受注データ'] = mkSheet([H].concat(rows.map(r => {
   const o = new Array(H.length).fill('');
   o[H.indexOf('伝票番号')] = r[0]; o[H.indexOf('顧客ＩＤ')] = r[1]; o[H.indexOf('氏名')] = r[2];
   o[H.indexOf('決済種別略名称')] = r[3]; o[H.indexOf('商品ＩＤ')] = r[4]; o[H.indexOf('税率')] = r[5];
-  o[H.indexOf('数量')] = r[6]; o[H.indexOf('税抜き金額(返品ﾏｲﾅｽ)')] = r[7]; o[H.indexOf('税込み金額(返品ﾏｲﾅｽ)')] = r[8];
+  o[H.indexOf('数量')] = r[6]; o[H.indexOf('数量(返品ﾏｲﾅｽ)')] = r[6]; o[H.indexOf('税抜き金額(返品ﾏｲﾅｽ)')] = r[7]; o[H.indexOf('税込み金額(返品ﾏｲﾅｽ)')] = r[8];
   return o;
 })));
 
@@ -170,6 +171,24 @@ assert.ok(sales.top['2026-09'].length > 0);
 const tb = saveTable('cp', [['123', '売上値引高'], ['', ''], ['456', '販売促進費_CP値引']]);
 assert.strictEqual(tb.cp.rows.length, 2, '空行は捨てる');
 assert.throws(() => saveTable('zzz', []), /不明な表/);
+
+// ---- 集計 ----
+sheets['商品属性'] = mkSheet([ATTR_HEADER, ['P1', '商品1', 'soaddicted', 'Addict', 'まつ毛', 'ﾕﾆｹﾞ', 40], ['P2', '商品2', 'SPICARE', 'V3', 'ファンデ', 'ﾕﾆｹﾞ', 20]]);
+const src = loadPivotSource_();
+const r1 = pivot_(src, { rows: ['商品ブランド'], col: '月度', filters: { '科目区分': ['売上高'] } });
+const sa = r1.list.find(g => g.keys[0] === 'soaddicted');
+assert.ok(sa && sa.cells['2026-09'], 'ブランド×月で集計できる');
+assert.strictEqual(r1.grand.ex, src.filter(x => x.d['科目区分'] === '売上高').reduce((a, x) => a + x.ex, 0), '合計は売上高の合計');
+const p1 = src.find(x => x.d['商品'].indexOf('P1') === 0 && x.d['取引先'].indexOf('3') === 0 && x.ex === 3600);
+assert.strictEqual(p1.cost, 40, '原価＝数量×商品マスタ原価');
+const r2 = pivot_(src, { rows: ['販路', '取引先'], col: '', from: '2026-09', to: '2026-09', compare: 'prev' });
+assert.strictEqual(r2.compare.from, '2026-08'); assert.strictEqual(r2.compare.to, '2026-08');
+assert.ok(r2.list.every(g => g.keys.length === 2));
+assert.strictEqual(comparePeriod_('2026-04', '2026-09', 'yoy').from, '2025-04');
+assert.strictEqual(comparePeriod_('2026-01', '2026-03', 'prev').from, '2025-10');
+const r3 = pivot_(src, { rows: ['商品'], col: '', filters: { '商品ブランド': ['SPICARE'] } });
+assert.ok(r3.list.every(g => g.keys[0].indexOf('P2') === 0), '絞り込みが効く');
+assert.ok(src.some(x => x.d['都道府県'] === '（未取得）'), '古い行は未取得');
 
 ACTIVE = 'other@example.com';
 assert.throws(() => getHome(), /利用者メール/);

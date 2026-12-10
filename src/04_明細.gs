@@ -1,13 +1,13 @@
 /**
  * 04_明細：受注データを圧縮して分析用シート「貼付用」に反映する
- *  - 圧縮キー：顧客ID × 商品ID × 税率 × 決済種別
+ *  - 圧縮キー：顧客ID × 商品ID × 税率 × 決済種別 × 都道府県 × 受注経路 × 倉庫（後ろ3つは集計画面用）
  *  - 対象月の「実績」行だけを入れ替える。「会計調整」行はそのまま残す
  *  - 状態が「確定」の月は入れ替えない（月の確定はメニューから）
  * 分析シート（商品別売上推移・取引先別売上推移など）は「貼付用」の列を参照している。
  */
 
 const DETAIL_HEADER = ['月度', '状態', 'データ種別', '顧客ID', '顧客名', '決済種別', '計上ルート', '科目区分',
-  '商品ID', '商品名', '税率', '数量', '税抜売上', '税込売上', '消費税'];
+  '商品ID', '商品名', '税率', '数量', '税抜売上', '税込売上', '消費税', '都道府県', '受注経路', '倉庫'];
 
 function updateDetail() {
   const ss = SpreadsheetApp.getActive();
@@ -20,6 +20,7 @@ function updateDetail() {
   const I = {
     cid: c('顧客ＩＤ'), name: c('氏名'), pay: c('決済種別略名称'), pid: c('商品ＩＤ'), pname: c('商品名称'),
     rate: c('税率'), qty: c('数量(返品ﾏｲﾅｽ)'), ex: c('税抜き金額(返品ﾏｲﾅｽ)'), inc: c('税込み金額(返品ﾏｲﾅｽ)'),
+    pref: c('都道府県'), route: c('受注経路名称'), wh: c('倉庫略名称'),
   };
   const routeA = new Set(cfg.routeA), cpIds = new Set(cfg.cpIds);
 
@@ -28,11 +29,12 @@ function updateDetail() {
     const cid = String(r[I.cid]).trim(), pid = String(r[I.pid]).trim(), pay = r[I.pay];
     const rate = toNum_(r[I.rate]), ex = toNum_(r[I.ex]), inc = toNum_(r[I.inc]), qty = toNum_(r[I.qty]);
     rawEx += ex; rawInc += inc;
-    const k = [cid, pid, rate, pay].join('|');
+    const pref = r[I.pref] || '', oroute = r[I.route] || '', wh = r[I.wh] || '';
+    const k = [cid, pid, rate, pay, pref, oroute, wh].join('|');
     if (!g[k]) {
       const kubun = rate === 0 ? '支払分割調整' : (cpIds.has(pid) ? 'CP値引' : '売上高');
       const route = routeA.has(pay) ? 'A:収入データ' : 'B:振替伝票';
-      g[k] = [cfg.month, '進行', '実績', cid, r[I.name], pay, route, kubun, pid, r[I.pname], rate, 0, 0, 0, 0];
+      g[k] = [cfg.month, '進行', '実績', cid, r[I.name], pay, route, kubun, pid, r[I.pname], rate, 0, 0, 0, 0, pref, oroute, wh];
     }
     g[k][11] += qty; g[k][12] += ex; g[k][13] += inc; g[k][14] += inc - ex;
   });
@@ -63,6 +65,7 @@ function updateDetail() {
   sh.setFrozenRows(1);
 
   markDone_('detail', cfg.month);
+  if (typeof refreshProductAttrs_ === 'function') { try { refreshProductAttrs_(cfg); } catch (e) { /* 商品マスタが読めなくても明細の更新は済んでいる */ } }
   ss.toast(cfg.month + '：' + fresh.length + '行を反映（税抜 ' + sumEx.toLocaleString() + ' 円）', '貼付用を更新', 8);
   return { rows: fresh.length, ex: sumEx, inc: sumInc };
 }
