@@ -33,42 +33,63 @@ src/            GASのコード（clasp の rootDir）
   02_freee.gs          freee取込データとチェックの作成
   03_出力とメニュー.gs  CSV書き出し・メニュー
   04_明細.gs           貼付用（分析明細）の更新・月の確定
+  05_UI.gs             操作パネル（サイドバー）のサーバー側
+  Sidebar.html         操作パネルの画面
   99_onOpen.gs         onOpen（既存の onOpen がある場合は使わない）
   appsscript.json
 tests/run.js         ダミーデータでロジックを確かめるテスト（npm test）
 tests/check-real.js  実データでの検算（データはリポジトリに置かない）
+.github/workflows/   test.yml（PRごとにテスト）、deploy.yml（mainに入ったら clasp push）
 ```
 
 ## 入れ方（初回だけ）
 
-1. 「BJC売上分析データ」で［拡張機能］→［Apps Script］を開き、［プロジェクトの設定］からスクリプトIDをコピーする
-2. `.clasp.json.example` を `.clasp.json` にコピーし、スクリプトIDを入れる（`.clasp.json` はGitに載せない）
-3. `npm install` → `npx clasp login` → `npx clasp push`
-    - 注意：`clasp push` はApps Script側のファイルを src の内容で置き換える。売上明細システムのGASが既に同じプロジェクトにある場合は、先に `npx clasp pull` で取り込んでから push する
-    - 既存の `onOpen()` がある場合は 99_onOpen.gs を消し、既存の `onOpen()` に `freeeMenu();` を足す
-4. スプレッドシートを開き直し、メニュー［freee取込］→［初回セットアップ］を実行する
-5. 「設定」シートに次の2つを入れる
-    - ACE_CSVフォルダURL：ACEのCSVを置くDriveフォルダ
-    - 商品マスタURL：BJCグループ商品マスタのスプレッドシート
+### 1. Apps Script に反映する仕組みを用意する（GitHub Actions）
 
-claspを使わない場合は、src の .gs ファイルをApps Scriptエディタに1つずつ貼り付けても動く。
+mainブランチに入ったコードは、GitHub Actions が自動で「BJC売上分析データ」の Apps Script に `clasp push` します。準備は次のとおりです。
 
-## 開発
+1. https://script.google.com/home/usersettings で「Google Apps Script API」をオンにする
+2. 「BJC売上分析データ」で［拡張機能］→［Apps Script］→［プロジェクトの設定］を開き、スクリプトIDをコピーする
+3. 手元のPCで `npm install` → `npx clasp login` を実行する。できた `~/.clasprc.json`（Windowsは `C:\Users\<ユーザー名>\.clasprc.json`）の中身をコピーする
+4. GitHubのリポジトリで［Settings］→［Secrets and variables］→［Actions］を開き、次の2つを登録する
+    - `SCRIPT_ID`：手順2のスクリプトID
+    - `CLASPRC_JSON`：手順3のファイルの中身
+5. ［Actions］→「deploy (clasp push)」→［Run workflow］で初回の反映をする
 
-- 変更したら `npm test` を通してから `npx clasp push`
-- 受注CSVなどの実データ（顧客名を含む）はリポジトリに置かない（.gitignore で *.csv / *.xlsx を除外）
+注意
 
-## 毎月の手順
+- `clasp push` は Apps Script 側のファイルを src の内容で丸ごと置き換える。以前の売上明細システムのGASは消える（作り直しの方針どおり）
+- `CLASPRC_JSON` は小川のGoogleアカウントの認証情報。リポジトリはprivateのままにし、Secretとしてだけ扱う
 
-1. ACEで 9000受注データ を売上日の範囲を指定してダウンロードし、Driveフォルダに置く
-2. 「設定」の対象月を変える（例：2026-10）
+手元から反映したい場合は、`.clasp.json.example` を `.clasp.json` にコピーしてスクリプトIDを入れ、`npx clasp push` でもよい。
+
+### 2. スプレッドシート側の準備
+
+1. スプレッドシートを開き直し、メニュー［freee取込］→［初回セットアップ］を実行する
+2. ［freee取込］→［操作パネルを開く］で右側にパネルを出す
+3. パネルの「設定」に、ACE_CSVフォルダURLと商品マスタURLを入れて保存する
+
+## 毎月の手順（操作パネル）
+
+1. ［freee取込］→［操作パネルを開く］
+2. 対象月を選んで［変更］
 3. その月のCP補填の 伝票番号・勘定科目 を「CP補填」シートに貼る（帳票「3-2.CP補填」のX列・W列）
-4. ［freee取込］→［一括実行（取込→明細→freee）］
-5. 「チェック」シートで「要確認」が出ていないかを見る
-6. ［4. 取込用CSVをDriveに書き出す］を実行し、できたCSVをfreeeに取り込む
-7. freeeの確定申請が済んだら［対象月を確定する］を実行する。以後その月の貼付用は更新されない
+4. ACEで 9000受注データ を売上日の範囲を指定してダウンロードし、パネルにドロップする
+    - 取込 → 貼付用の更新 → freee取込データ作成 まで続けて動く
+    - CSVの控えはDriveフォルダにも保存される
+5. パネルのチェック欄に「要確認」が出ていないかを見る
+6. ［書き出す］でfreee取込用CSVをDriveに保存し、freeeに取り込む
+7. freeeの確定申請が済んだら［この月を確定］。以後その月の貼付用は更新されない
 
-進行中の月は、何度実行しても対象月の「実績」行が入れ替わるだけです。手で足した「会計調整」行は残ります。
+進行中の月は、何度実行しても対象月の「実績」行が入れ替わるだけです。手で足した「会計調整」行は残ります。メニューから1つずつ実行することもできます。
+
+## 開発の流れ
+
+1. ブランチを切って変更し、`npm test` を通す
+2. PRを出す（GitHub Actions がテストする）
+3. mainにマージすると Apps Script に自動で反映される
+
+受注CSVなどの実データ（顧客名を含む）はリポジトリに置かない（.gitignore で *.csv / *.xlsx を除外）。
 
 ## 計算ルール（月次売上帳票と同じ）
 

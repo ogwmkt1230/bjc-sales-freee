@@ -1,0 +1,19 @@
+name: test
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: 構文チェック（.gs）
+        run: for f in src/*.gs; do cp "$f" /tmp/x.js && node --check /tmp/x.js || exit 1; done
+      - name: テスト
+        run: npm test

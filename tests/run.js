@@ -37,7 +37,7 @@ global.SpreadsheetApp = {
   getActive: () => ({ getSheetByName: n => sheets[n], insertSheet: n => (sheets[n] = mkSheet([])), toast() {} }),
   flush() {},
 };
-global.PropertiesService = { getDocumentProperties: () => ({ getProperties: () => ({ rawMonth: '2026-09', rawFile: 'test.csv' }) }) };
+global.PropertiesService = { getDocumentProperties: () => ({ getProperties: () => ({ rawMonth: '2026-09', rawFile: 'test.csv' }), setProperties() {} }) };
 global.Utilities = { formatDate: () => 'now' };
 
 sheets['設定'] = mkSheet([['項目', '値', '説明']].concat(DEFAULT_SETTINGS));

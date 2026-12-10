@@ -31,7 +31,7 @@ const mkSheet = data => ({
   setFrozenRows() {}, setColumnWidth() {}, activate() {}, getLastRow() { return this.data.length; },
 });
 global.SpreadsheetApp = { getActive: () => ({ getSheetByName: n => sheets[n], insertSheet: n => (sheets[n] = mkSheet([])), toast() {} }), flush() {} };
-global.PropertiesService = { getDocumentProperties: () => ({ getProperties: () => ({ rawMonth: month, rawFile: path.basename(file) }) }) };
+global.PropertiesService = { getDocumentProperties: () => ({ getProperties: () => ({ rawMonth: month, rawFile: path.basename(file) }), setProperties() {} }) };
 global.Utilities = { formatDate: () => 'now' };
 sheets['設定'] = mkSheet([['項目', '値', '説明']].concat(DEFAULT_SETTINGS.map(r => r[0] === '対象月' ? [r[0], month, r[2]] : r)));
 sheets['設定_EC取引先'] = mkSheet(DEFAULT_EC);

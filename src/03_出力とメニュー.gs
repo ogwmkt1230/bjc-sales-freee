@@ -4,6 +4,7 @@
 
 function freeeMenu() {
   SpreadsheetApp.getUi().createMenu('freee取込')
+    .addItem('操作パネルを開く', 'showSidebar')
     .addItem('一括実行（取込→明細→freee）', 'runAll')
     .addSeparator()
     .addItem('1. ACEの受注CSVを取り込む', 'importAceCsv')
@@ -42,6 +43,7 @@ function exportFreeeCsv() {
     folder.createFile(blob);
     made.push(blob.getName());
   });
+  markDone_('export', cfg.month);
   ss.toast(made.join('、') + ' を保存しました', 'CSV書き出し', 8);
 }
 

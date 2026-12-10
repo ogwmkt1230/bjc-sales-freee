@@ -121,6 +121,12 @@ function monthInfo_(month) {
   };
 }
 
+/** 各処理の実行記録（操作パネルの表示用） */
+function markDone_(key, month) {
+  const o = {}; o[key + 'Month'] = month; o[key + 'At'] = new Date().toISOString();
+  PropertiesService.getDocumentProperties().setProperties(o);
+}
+
 /** 受注データが対象月のものか確かめる */
 function requireRawMonth_(month) {
   const props = PropertiesService.getDocumentProperties().getProperties();

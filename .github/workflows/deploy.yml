@@ -1,0 +1,42 @@
+name: deploy (clasp push)
+
+# main に入ったら「BJC売上分析データ」の Apps Script に反映する
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'src/**'
+      - '.github/workflows/deploy.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: clasp-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: テスト（通らなければ反映しない）
+        run: npm test
+      - name: clasp の認証情報とスクリプトIDを用意
+        env:
+          CLASPRC_JSON: ${{ secrets.CLASPRC_JSON }}
+          SCRIPT_ID: ${{ secrets.SCRIPT_ID }}
+        run: |
+          test -n "$CLASPRC_JSON" || { echo "::error::Secret CLASPRC_JSON がありません"; exit 1; }
+          test -n "$SCRIPT_ID" || { echo "::error::Secret SCRIPT_ID がありません"; exit 1; }
+          printf '%s' "$CLASPRC_JSON" > ~/.clasprc.json
+          printf '{"scriptId":"%s","rootDir":"src"}' "$SCRIPT_ID" > .clasp.json
+      - name: clasp push
+        run: npx clasp push --force
+      - name: 後片付け
+        if: always()
+        run: rm -f ~/.clasprc.json .clasp.json

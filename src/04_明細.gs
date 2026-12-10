@@ -62,17 +62,23 @@ function updateDetail() {
   sh.getRange(2, 12, all.length, 4).setNumberFormat('#,##0');
   sh.setFrozenRows(1);
 
+  markDone_('detail', cfg.month);
   ss.toast(cfg.month + '：' + fresh.length + '行を反映（税抜 ' + sumEx.toLocaleString() + ' 円）', '貼付用を更新', 8);
   return { rows: fresh.length, ex: sumEx, inc: sumInc };
 }
 
 /** 対象月を確定する：貼付用の該当月の状態を「確定」にする（以後、更新を受け付けない） */
 function confirmMonth() {
-  const ss = SpreadsheetApp.getActive();
   const cfg = readSettings_();
   const ui = SpreadsheetApp.getUi();
   const ans = ui.alert(cfg.month + ' を確定します。以後この月の貼付用は更新されません。よろしいですか？', ui.ButtonSet.OK_CANCEL);
   if (ans !== ui.Button.OK) return;
+  confirmMonth_(cfg.month);
+}
+
+function confirmMonth_(month) {
+  const ss = SpreadsheetApp.getActive();
+  const cfg = { month };
   const sh = ss.getSheetByName(SHEET.DETAIL);
   const n = sh.getLastRow() - 1;
   if (n < 1) return;
@@ -82,4 +88,5 @@ function confirmMonth() {
   const out = v.map(r => { if (r[0] === cfg.month) { cnt++; return [r[0], '確定']; } return r; });
   rng.setValues(out);
   ss.toast(cfg.month + '：' + cnt + '行を確定しました', '月の確定', 8);
+  return { rows: cnt };
 }
