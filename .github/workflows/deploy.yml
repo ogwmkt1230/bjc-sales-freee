@@ -8,6 +8,11 @@ on:
       - 'src/**'
       - '.github/workflows/deploy.yml'
   workflow_dispatch:
+    inputs:
+      create_webapp:
+        description: 'ウェブアプリのデプロイを新しく作る（初回だけ。できたIDを Variables の DEPLOYMENT_ID に登録する）'
+        type: boolean
+        default: false
 
 concurrency:
   group: clasp-deploy
@@ -38,6 +43,25 @@ jobs:
           printf '{"scriptId":"%s","rootDir":"src"}' "$SCRIPT_ID" > .clasp.json
       - name: clasp push
         run: npx clasp push --force
+      - name: ウェブアプリを新しくデプロイ（初回だけ）
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.create_webapp }}
+        run: |
+          npx clasp deploy --description "GitHub ${{ github.sha }}" | tee /tmp/deploy.txt
+          id=$(grep -oE 'AKfyc[A-Za-z0-9_-]+' /tmp/deploy.txt | head -1)
+          echo "::notice title=DEPLOYMENT_ID::$id を Settings → Secrets and variables → Actions → Variables の DEPLOYMENT_ID に登録してください"
+      - name: ウェブアプリを更新（DEPLOYMENT_ID があるとき）
+        if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.create_webapp) }}
+        env:
+          DEPLOYMENT_ID: ${{ vars.DEPLOYMENT_ID }}
+        run: |
+          if [ -z "$DEPLOYMENT_ID" ]; then
+            echo "DEPLOYMENT_ID が無いので、ウェブアプリの更新は飛ばします（スクリプトの反映は済んでいます）"
+            exit 0
+          fi
+          if ! npx clasp deploy --deploymentId "$DEPLOYMENT_ID" --description "GitHub ${{ github.sha }}"; then
+            echo "::error::DEPLOYMENT_ID のデプロイを更新できませんでした。別のツール（チケット管理など）のIDが入っていないか確認してください。このスクリプト用のIDは Actions の Run workflow で create_webapp にチェックを入れて作れます"
+            exit 1
+          fi
       - name: 後片付け
         if: always()
         run: rm -f ~/.clasprc.json .clasp.json
