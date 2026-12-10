@@ -33,8 +33,13 @@ function doGet() {
 
 /** 利用者の確認：デプロイした人と、「設定」の 利用者メール に入っている人だけ */
 function requireUser_() {
-  const owner = Session.getEffectiveUser().getEmail().toLowerCase();
-  const me = (Session.getActiveUser().getEmail() || '').toLowerCase();
+  let owner = '', me = '';
+  try {
+    owner = Session.getEffectiveUser().getEmail().toLowerCase();
+    me = (Session.getActiveUser().getEmail() || '').toLowerCase();
+  } catch (e) {
+    throw new Error('権限の許可がまだです。デプロイした人がスプレッドシートを開き、メニュー［freee取込］→［初回セットアップ］（または［専用画面を開く］）を一度実行して、表示される権限をすべて許可してください。その後この画面を再読み込みしてください。');
+  }
   if (me && me === owner) return me;
   const sh = SpreadsheetApp.getActive().getSheetByName(SHEET.SETTINGS);
   let allow = [];
