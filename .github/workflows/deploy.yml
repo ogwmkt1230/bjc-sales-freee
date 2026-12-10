@@ -34,7 +34,7 @@ jobs:
         run: |
           test -n "$CLASPRC_JSON" || { echo "::error::Secret CLASPRC_JSON がありません"; exit 1; }
           test -n "$SCRIPT_ID" || { echo "::error::SCRIPT_ID が見つかりません。Settings → Secrets and variables → Actions の Repository secrets（または Variables）に、名前を SCRIPT_ID として登録してください（Environment secrets ではなく Repository 側）"; exit 1; }
-          printf '%s' "$CLASPRC_JSON" > ~/.clasprc.json
+          node scripts/write-clasprc.js   # clasp 3.x 形式の認証情報も 2.x 形式に直して書く
           printf '{"scriptId":"%s","rootDir":"src"}' "$SCRIPT_ID" > .clasp.json
       - name: clasp push
         run: npx clasp push --force
