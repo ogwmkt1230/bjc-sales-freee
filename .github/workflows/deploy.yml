@@ -29,10 +29,11 @@ jobs:
       - name: clasp の認証情報とスクリプトIDを用意
         env:
           CLASPRC_JSON: ${{ secrets.CLASPRC_JSON }}
-          SCRIPT_ID: ${{ secrets.SCRIPT_ID }}
+          # スクリプトIDは秘密情報ではないので、Secrets と Variables のどちらに入れても読む
+          SCRIPT_ID: ${{ secrets.SCRIPT_ID || vars.SCRIPT_ID }}
         run: |
           test -n "$CLASPRC_JSON" || { echo "::error::Secret CLASPRC_JSON がありません"; exit 1; }
-          test -n "$SCRIPT_ID" || { echo "::error::Secret SCRIPT_ID がありません"; exit 1; }
+          test -n "$SCRIPT_ID" || { echo "::error::SCRIPT_ID が見つかりません。Settings → Secrets and variables → Actions の Repository secrets（または Variables）に、名前を SCRIPT_ID として登録してください（Environment secrets ではなく Repository 側）"; exit 1; }
           printf '%s' "$CLASPRC_JSON" > ~/.clasprc.json
           printf '{"scriptId":"%s","rootDir":"src"}' "$SCRIPT_ID" > .clasp.json
       - name: clasp push
