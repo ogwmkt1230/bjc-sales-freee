@@ -58,7 +58,7 @@ function authorizeApp() {
   const email = Session.getEffectiveUser().getEmail();
   SpreadsheetApp.getActive().getName();
   DriveApp.getRootFolder().getName();
-  const url = ScriptApp.getService().getUrl() || '（まだデプロイされていません）';
+  const url = readSettingValue_('専用画面URL') || '（「設定」の 専用画面URL が空です）';
   SpreadsheetApp.getUi().alert('権限は許可されています。\n\n実行したアカウント：' + email +
     '\n専用画面（このスクリプトの最新デプロイ）：' + url +
     '\n\n専用画面は「デプロイした人」の権限で動きます。デプロイした人がこのアカウントと違う場合は、その人もこのメニューを実行してください。');
@@ -66,7 +66,8 @@ function authorizeApp() {
 
 /** メニューから画面のURLを出す */
 function openWebApp() {
-  const url = ScriptApp.getService().getUrl();
+  // ScriptApp.getService().getUrl() は古い形式のURLを返し、開けないことがあるため、「設定」の 専用画面URL を優先する
+  const url = readSettingValue_('専用画面URL') || ScriptApp.getService().getUrl();
   const ui = SpreadsheetApp.getUi();
   if (!url) { ui.alert('ウェブアプリがまだデプロイされていません。READMEの手順でデプロイしてください。'); return; }
   const html = HtmlService.createHtmlOutput('<div style="font-family:sans-serif;font-size:14px;line-height:1.8">' +
