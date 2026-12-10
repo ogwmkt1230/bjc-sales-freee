@@ -50,6 +50,20 @@ function requireUser_() {
   throw new Error('この画面を使うには、管理者に「設定」シートの 利用者メール への登録を頼んでください（' + (me || 'アドレス不明') + '）');
 }
 
+/**
+ * 権限の許可と確認（メニューから実行）
+ * 専用画面で使う権限（メール・スプレッドシート・Drive）をまとめて使うので、未許可なら許可画面が出る。
+ */
+function authorizeApp() {
+  const email = Session.getEffectiveUser().getEmail();
+  SpreadsheetApp.getActive().getName();
+  DriveApp.getRootFolder().getName();
+  const url = ScriptApp.getService().getUrl() || '（まだデプロイされていません）';
+  SpreadsheetApp.getUi().alert('権限は許可されています。\n\n実行したアカウント：' + email +
+    '\n専用画面（このスクリプトの最新デプロイ）：' + url +
+    '\n\n専用画面は「デプロイした人」の権限で動きます。デプロイした人がこのアカウントと違う場合は、その人もこのメニューを実行してください。');
+}
+
 /** メニューから画面のURLを出す */
 function openWebApp() {
   const url = ScriptApp.getService().getUrl();
