@@ -52,8 +52,8 @@ mainブランチに入ったコードは、GitHub Actions が自動で「BJC売�
 2. 「BJC売上分析データ」で［拡張機能］→［Apps Script］→［プロジェクトの設定］を開き、スクリプトIDをコピーする
 3. 手元のPCで `npm install` → `npx clasp login` を実行する。できた `~/.clasprc.json`（Windowsは `C:\Users\<ユーザー名>\.clasprc.json`）の中身をコピーする
 4. GitHubのリポジトリで［Settings］→［Secrets and variables］→［Actions］を開き、次の2つを登録する
-    - `SCRIPT_ID`：手順2のスクリプトID
-    - `CLASPRC_JSON`：手順3のファイルの中身
+    - `SCRIPT_ID`：手順2のスクリプトID（Secrets でも Variables でもよい）
+    - `CLASPRC_JSON`：手順3のファイルの中身（clasp 2.x / 3.x どちらで login したものでもよい）
 5. ［Actions］→「deploy (clasp push)」→［Run workflow］で初回の反映をする
 
 注意
